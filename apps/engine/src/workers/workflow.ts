@@ -1,6 +1,7 @@
 import type { NodeData, WorkflowExecutionData } from "@n8n/zod";
 import { EventPublisher } from "../services/eventPublisher";
 import { prisma } from "@n8n/db";
+import { ActionExecutor } from "../executors/ActionExecutor";
 
 export class Workflow {
     private executionData: WorkflowExecutionData;
