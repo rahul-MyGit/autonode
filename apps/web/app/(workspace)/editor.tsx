@@ -4,6 +4,7 @@ import "@xyflow/react/dist/style.css";
 import { useEffect, useState } from "react";
 import { ReactFlow, type ReactFlowInstance, type XYPosition, Background, Controls, MiniMap, addEdge, useNodesState, useEdgesState, type Edge } from "@xyflow/react";
 import { Play, Plus, Save } from "lucide-react";
+import { FormFields } from "./form-fields";
 import { Settings } from "./settings";
 import { Triggers, formDragType } from "./triggers";
 import Link from "next/link";
@@ -130,6 +131,8 @@ export function Editor({ workflowId }: { workflowId?: number }) {
                 <button onClick={() => add("action", "Echo")}><Plus size={16} />Add action</button>
                 {current && <>
                     <Settings key={current.id} node={current} id={id} update={update} />
+                    {current.type === "formtrigger" && <FormFields key={current.id} nodes={nodes}
+                        fields={current.data.fields || []} onChange={fields => update({ ...current.data, fields })} />}
                     <button className="danger" onClick={remove}>Remove node</button>
                 </>}
                 {error && <p role="alert">{error}</p>}
