@@ -11,10 +11,11 @@ export async function refreshSchedules(workflowId: number) {
     const keep = new Set<string>();
 
     for (const { id, type, data } of nodes) {
-        if (type !== "scheduletrigger" || !data.cronExpression) continue;
+        const pattern = type === "emailtrigger" ? "* * * * *" : data.cronExpression;
+        if (!pattern || !["emailtrigger", "scheduletrigger"].includes(type)) continue;
         const key = prefix + id;
         keep.add(key);
-        await schedules.upsertJobScheduler(key, { pattern: data.cronExpression, tz: "UTC" }, {
+        await schedules.upsertJobScheduler(key, { pattern, tz: "UTC" }, {
             name: type, data: { workflowId, nodeId: id },
             opts: { removeOnComplete: true, removeOnFail: 50 }
         });

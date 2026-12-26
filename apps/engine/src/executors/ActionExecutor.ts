@@ -1,3 +1,4 @@
+import { inbox } from "../services/gmail";
 import { loadCredential } from "@n8n/db";
 import { callWebhook } from "../services/webhook";
 import { sendMessage } from "../services/providers";
@@ -33,6 +34,12 @@ export class ActionExecutor {
         const params: Record<string, string> = {};
         for (const [key, value] of Object.entries(parameters)) params[key] = resolveValue(value, context);
         if (actionType === "WebHookNodeType") return callWebhook(params);
+
+        if (actionType === "GmailTrigger") {
+            const gmail = await loadCredential(this.userId, node.data.credentialId || "", "Gmail");
+            const [latest] = await inbox(gmail.refreshToken!);
+            return latest || { content: "" };
+        }
 
         const models: Record<string, string> = { openAiNodeType: "OpenAI", openRouterNodeType: "OpenRouter", geminiNodeType: "Gemini" };
         const model = models[actionType || ""];
