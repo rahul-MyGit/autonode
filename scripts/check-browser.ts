@@ -29,7 +29,19 @@ try {
     await page.getByText("Execution history", { exact: false }).click();
     await page.locator(".run").first().click();
     await expect(page.locator("pre")).toContainText("Browser message");
-    console.log("Browser signup, edit, save, reload, run and history passed");
+    await page.getByRole("link", { name: "credentials" }).click();
+    await page.getByLabel("Name", { exact: true }).fill("Test bot");
+    await page.getByLabel("botToken").fill("mock");
+    await page.getByText("Save credential").click();
+    await page.getByText("Edit", { exact: true }).click();
+    await page.getByLabel("Name", { exact: true }).fill("Renamed bot");
+    await page.getByLabel("botToken").fill("replacement");
+    await page.getByText("Save credential").click();
+    await expect(page.getByText("Renamed bot")).toBeVisible();
+    page.once("dialog", dialog => dialog.accept());
+    await page.getByText("Delete", { exact: true }).click();
+    await expect(page.getByText("No credentials saved.")).toBeVisible();
+    console.log("Browser signup, edit, save, reload, run, history and credential CRUD passed");
 } catch (error) {
     console.error((await page.locator("body").innerText()).slice(0, 600));
     throw error;

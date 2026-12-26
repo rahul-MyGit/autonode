@@ -1,0 +1,9 @@
+services:
+  backend:
+    image: ${REGISTRY_PATH:?Set REGISTRY_PATH}/backend:${IMAGE_TAG:?Set IMAGE_TAG}
+  migrate:
+    image: ${REGISTRY_PATH}/backend:${IMAGE_TAG}
+  engine:
+    image: ${REGISTRY_PATH}/engine:${IMAGE_TAG}
+  web:
+    image: ${REGISTRY_PATH}/web:${IMAGE_TAG}
