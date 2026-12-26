@@ -3,6 +3,7 @@
 import "@xyflow/react/dist/style.css";
 import { useEffect, useState } from "react";
 import { ReactFlow, type ReactFlowInstance, type XYPosition, Background, Controls, MiniMap, addEdge, useNodesState, useEdgesState, type Edge } from "@xyflow/react";
+import type { FormValues } from "@n8n/zod/form";
 import { Play, Plus, Save } from "lucide-react";
 import { FormPreview } from "./form-preview";
 import { FormFields } from "./form-fields";
@@ -72,22 +73,38 @@ export function Editor({ workflowId }: { workflowId?: number }) {
         select("");
     }
 
+    function snapshot() {
+        if (!name.trim() || !nodes.length) throw new Error("Add a name and a trigger");
+        return {
+            name, active, nodes: nodes.map(({ id, position, type, data }) => ({ id, position, type, data })),
+            edges: edges.map(({ id, source, target }) => ({ id, source, target, animated: true }))
+        };
+    }
+
+    async function createDraft(body: ReturnType<typeof snapshot>) {
+        const saved = await api<Summary>("/workflow/save", "POST", body);
+        setId(saved.id);
+        window.history.replaceState(null, "", "/workflow/" + saved.id);
+        return saved;
+    }
+
+    async function runTest(nodeId: string, fields: FormValues) {
+        const draft = { ...snapshot(), active: false };
+        const workflowId = id ?? (await createDraft(draft)).id;
+        const result = await api<{ executionJobId: string }>("/workflow/preview/" + workflowId, "POST", {
+            draft, nodeId, fields
+        });
+        return result.executionJobId;
+    }
+
     async function save(run = false) {
         setBusy(true);
         setError("");
         setNotice("");
         try {
-            if (!name.trim() || !nodes.length) throw new Error("Add a name and a trigger");
+            const body = snapshot();
             if (run && !nodes.some(node => node.type === "manualtrigger")) throw new Error("Add a manual trigger to run now");
-            const body = {
-                name, active, nodes: nodes.map(({ id, position, type, data }) => ({ id, position, type, data })),
-                edges: edges.map(({ id, source, target }) => ({ id, source, target, animated: true }))
-            };
-            const saved = await api<Summary>(id ? "/workflow/" + id : "/workflow/save", id ? "PUT" : "POST", body);
-            if (!id) {
-                setId(saved.id);
-                window.history.replaceState(null, "", "/workflow/" + saved.id);
-            }
+            const saved = id ? await api<Summary>("/workflow/" + id, "PUT", body) : await createDraft(body);
             setNotice("Saved");
             if (run) {
                 setEvents([]);
@@ -119,8 +136,8 @@ export function Editor({ workflowId }: { workflowId?: number }) {
                         add("formtrigger", "Form", position);
                     }}
                     nodes={nodes.map(node => ({
-                    ...node, className: events.find(event => event.nodeId === node.id)?.status
-                }))} edges={edges} nodeTypes={nodeTypes} fitView maxZoom={1.5} minZoom={0.15}
+                        ...node, className: events.find(event => event.nodeId === node.id)?.status
+                    }))} edges={edges} nodeTypes={nodeTypes} fitView maxZoom={1.5} minZoom={0.15}
                     onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
                     onNodeClick={(_, node) => select(node.id)} onPaneClick={() => select("")}
                     onConnect={edge => setEdges(items => addEdge({ ...edge, animated: true }, items))}>
@@ -131,9 +148,10 @@ export function Editor({ workflowId }: { workflowId?: number }) {
                 <Triggers add={add} />
                 <button onClick={() => add("action", "Echo")}><Plus size={16} />Add action</button>
                 {current && <>
-                    {current.type === "formtrigger" && <FormPreview key={current.id} node={current} />}
+                    {current.type === "formtrigger" && <FormPreview key={"preview-" + current.id}
+                        node={current} nodes={nodes} saved={!!id} events={events} runTest={runTest} />}
                     <Settings key={current.id} node={current} id={id} update={update} />
-                    {current.type === "formtrigger" && <FormFields key={current.id} nodes={nodes}
+                    {current.type === "formtrigger" && <FormFields key={"fields-" + current.id} nodes={nodes}
                         fields={current.data.fields || []} onChange={fields => update({ ...current.data, fields })} />}
                     <button className="danger" onClick={remove}>Remove node</button>
                 </>}

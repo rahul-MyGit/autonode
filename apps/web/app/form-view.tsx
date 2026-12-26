@@ -48,7 +48,7 @@ export function FormView({ fields, submitLabel, onSubmit, onReset }: Props) {
     }
 
     return <form className="stack form-view" noValidate aria-busy={busy} onSubmit={submit}
-        onReset={() => { setErrors({}); onReset?.(); }}>
+        onInput={() => onReset?.()} onReset={() => { setErrors({}); onReset?.(); }}>
         {fields.map(field => {
             const id = prefix + field.id;
             const error = errors[field.key];
