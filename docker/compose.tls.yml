@@ -1,0 +1,7 @@
+services:
+  proxy:
+    ports:
+      - "443:443"
+    volumes:
+      - ./conf/https.conf:/etc/nginx/tls/https.conf:ro
+      - ${TLS_DIR:?Set TLS_DIR to the certificate directory}:/etc/nginx/certs:ro

@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/.next
+**/.turbo
+**/.env*
+**/*.pem
+**/*.key
+**/generated
+**/dist
+**/coverage
+LOCAL-PLAN.md
