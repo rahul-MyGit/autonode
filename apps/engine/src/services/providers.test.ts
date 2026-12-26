@@ -1,3 +1,4 @@
+import * as http from "undici/index.js";
 import { expect, spyOn, test } from "bun:test";
 import { sendMessage, complete } from "./providers";
 import { callWebhook } from "./webhook";
@@ -31,3 +32,17 @@ for (const provider of ["OpenAI", "OpenRouter", "Gemini"]) {
         mock.mockRestore();
     });
 }
+
+test("webhook parses JSON and releases its dispatcher", async () => {
+    const mock = spyOn(http, "request").mockResolvedValue({
+        statusCode: 200, headers: { "content-type": "application/json" },
+        body: { text: async () => '{"ok":true}' }
+    } as unknown as Awaited<ReturnType<typeof http.request>>);
+    try {
+        const result = await callWebhook({ url: "https://1.1.1.1/example", method: "POST", body: "{}" });
+        expect(result.data).toEqual({ ok: true });
+        expect(mock).toHaveBeenCalledTimes(1);
+    } finally {
+        mock.mockRestore();
+    }
+});

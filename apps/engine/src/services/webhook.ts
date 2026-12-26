@@ -1,6 +1,7 @@
 import { lookup } from "node:dns/promises";
 import ipaddr from "ipaddr.js";
-import { Agent, request } from "undici";
+// Bun’s built-in shim lacks the dispatcher cleanup and lookup options.
+import { Agent, request } from "undici/index.js";
 
 export async function callWebhook(params: Record<string, string>) {
     const url = new URL(params.url!);
