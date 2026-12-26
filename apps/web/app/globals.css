@@ -83,3 +83,6 @@ pre { max-height: 380px; overflow: auto; font: 13px/1.65 var(--font-geist-mono),
     .studio { grid-template-columns: 100%; grid-template-rows: 55% 45%; }
     .react-flow__minimap { display: none; }
 }
+
+.inspector code { overflow-wrap: anywhere; }
+.inspector [role=alert] { order: -1; }

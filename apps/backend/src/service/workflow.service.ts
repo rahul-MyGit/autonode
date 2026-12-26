@@ -1,6 +1,23 @@
+import { Cron } from "croner";
+import { CustomError } from "@n8n/auth";
 import { prisma } from "@n8n/db";
 import { enqueueWorkflow, refreshSchedules } from "@n8n/queue";
 import { workflowSchema } from "@n8n/zod";
+
+function validateWorkflow(input: unknown) {
+    const workflow = workflowSchema.parse(input);
+    for (const node of workflow.nodes) {
+        if (node.type !== "scheduletrigger") continue;
+        const expression = node.data.cronExpression || "";
+        try {
+            if (!/^[0-9*,/? -]+$/.test(expression)) throw new Error();
+            new Cron(expression, { paused: true });
+        } catch {
+            throw new CustomError(400, "Enter a valid cron schedule");
+        }
+    }
+    return workflow;
+}
 
 export class WorkflowService {
 
@@ -9,8 +26,8 @@ export class WorkflowService {
         return workflows;
     }
 
-    async saveWorkflow(userId: number, workflowData: any) {
-        const validatedWorkflow = workflowSchema.parse(workflowData);
+    async saveWorkflow(userId: number, workflowData: unknown) {
+        const validatedWorkflow = validateWorkflow(workflowData);
 
         const savedWorkflow = await prisma.workflow.create({
             data: {
@@ -37,7 +54,7 @@ export class WorkflowService {
 
     async getWorkflowById(workflowId: number, userId: number) {
         const workflow = await prisma.workflow.findUnique({ where: { id: workflowId, userId, deletedAt: null } });
-        if (!workflow) throw new Error("Workflow not found");
+        if (!workflow) throw new CustomError(404, "Workflow not found");
         return {
             id: workflow.id,
             name: workflow.name,
@@ -51,8 +68,8 @@ export class WorkflowService {
         };
     }
 
-    async updateWorkflowById(workflowId: number, userId: number, workflowData: any) {
-        const validatedWorkflow = workflowSchema.parse(workflowData);
+    async updateWorkflowById(workflowId: number, userId: number, workflowData: unknown) {
+        const validatedWorkflow = validateWorkflow(workflowData);
 
         const updatedWorkflow = await prisma.workflow.update({
             where: { id: workflowId, userId, deletedAt: null },

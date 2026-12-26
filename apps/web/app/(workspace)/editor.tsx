@@ -4,6 +4,8 @@ import "@xyflow/react/dist/style.css";
 import { useEffect, useState } from "react";
 import { ReactFlow, Background, Controls, MiniMap, addEdge, useNodesState, useEdgesState, type Edge } from "@xyflow/react";
 import { Play, Plus, Save } from "lucide-react";
+import { Settings } from "./settings";
+import { Triggers } from "./triggers";
 import Link from "next/link";
 import { api, type Summary } from "../api";
 import { useEvents, type RunEvent } from "../events";
@@ -72,6 +74,8 @@ export function Editor({ workflowId }: { workflowId?: number }) {
         setError("");
         setNotice("");
         try {
+            if (!name.trim() || !nodes.length) throw new Error("Add a name and a trigger");
+            if (run && !nodes.some(node => node.type === "manualtrigger")) throw new Error("Add a manual trigger to run now");
             const body = {
                 name, active, nodes: nodes.map(({ id, position, type, data }) => ({ id, position, type, data })),
                 edges: edges.map(({ id, source, target }) => ({ id, source, target, animated: true }))
@@ -113,11 +117,10 @@ export function Editor({ workflowId }: { workflowId?: number }) {
                 </ReactFlow>}
             </div>
             <section className="inspector stack">
+                <Triggers add={add} />
                 <button onClick={() => add("action", "Echo")}><Plus size={16} />Add action</button>
                 {current && <>
-                    <label>Label<input value={current.data.label} onChange={e => update({ ...current.data, label: e.target.value })} /></label>
-                    {current.type === "action" && <label>Message<textarea value={current.data.parameters?.message || ""}
-                        onChange={e => update({ ...current.data, parameters: { message: e.target.value } })} /></label>}
+                    <Settings key={current.id} node={current} id={id} update={update} />
                     <button className="danger" onClick={remove}>Remove node</button>
                 </>}
                 {error && <p role="alert">{error}</p>}
