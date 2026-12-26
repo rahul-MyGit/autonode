@@ -1,18 +1,5 @@
 import { z } from "zod";
 
-export const UserCredentialsSchema = z.object({
-    id: z.string(),
-    name: z.string(),
-    appIcon: z.string(),
-    apiName: z.string(),
-    application: z.string(),
-    type: z.string().nullable().optional(),
-    userId: z.string(),
-    createdAt: z.coerce.date().optional(),
-    updatedAt: z.coerce.date().optional(),
-    data: z.any()
-});
-
 export const PositionSchema = z.object({
     x: z.number(),
     y: z.number()
@@ -22,7 +9,7 @@ export const NodeDataSchema = z.object({
     label: z.string(),
     actionType: z.string().optional(),
     application: z.string().optional(),
-    credentials: UserCredentialsSchema.optional(),
+    credentialId: z.string().optional(),
     description: z.string().nullish(),
     triggerId: z.string().optional(),
     triggerType: z.string().optional(),

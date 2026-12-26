@@ -22,3 +22,5 @@ async function connectPrismaClient() {
 }
 
 connectPrismaClient();
+
+export { encrypt, loadCredential } from "./credentials";

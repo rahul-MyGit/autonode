@@ -11,7 +11,7 @@ export type NodeData = {
       name?: string;
       application?: string;
       actionType?: string;
-      credentials?: Record<string, any>;
+      credentialId?: string;
       parameters?: Record<string, any>;
       metadata?: Record<string, any>;
     };
