@@ -1,5 +1,6 @@
 "use client";
 
+import { Executions } from "./executions";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Credentials } from "./credentials";
@@ -17,11 +18,11 @@ function Tabs() {
     return <section className="content stack">
         <h1>Dashboard</h1>
         <nav className="tabs">
-            {["workflows", "credentials"].map(name =>
+            {["workflows", "credentials", "executions"].map(name =>
                 <Link key={name} className={name === tab ? "current" : ""} href={"/dashboard?tab=" + name}>{name}</Link>
             )}
         </nav>
-        {tab === "credentials" ? <Credentials /> : <Workflows />}
+        {tab === "executions" ? <Executions /> : tab === "credentials" ? <Credentials /> : <Workflows />}
     </section>;
 }
 

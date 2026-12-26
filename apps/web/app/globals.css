@@ -57,3 +57,6 @@ aside svg { width: 18px; flex: none; }
 .tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); overflow: auto; }
 .tabs a { padding: 10px 0; text-transform: capitalize; }
 .current { color: var(--green); border-bottom: 2px solid; font-weight: 600; }
+summary { font-weight: 600; cursor: pointer; }
+.run { width: 100%; margin-top: 12px; flex-wrap: wrap; }
+pre { max-height: 380px; overflow: auto; font: 13px/1.65 var(--font-geist-mono), monospace; color: #d7f7e8; background: var(--ink); padding: 16px; border-radius: 10px; }
