@@ -1,8 +1,10 @@
+import executions from "./executions.routes";
 import { Router } from "express";
 import { isProtected } from "../middleware/auth.middleware";
 import { saveWorkflow, getWorkflow, getWorkflowById, updateWorkflowById, deleteWorkflowById, executeWorkflow } from "../controllers/workflow.controller";
 
 const router = Router();
+router.use("/executions", executions);
 
 router.post("/save", isProtected, saveWorkflow);
 router.get("/", isProtected, getWorkflow);
