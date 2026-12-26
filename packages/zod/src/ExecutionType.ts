@@ -1,9 +1,12 @@
+import type { FormField, FormValues } from "./form.js";
+
 export type NodeData = {
     id: string;
     type: string;
     position: { x: number; y: number };
     data: {
       label?: string;
+      fields?: FormField[];
       triggerId?: string;
       triggerType?: string;
       description?: string | null;
@@ -35,6 +38,7 @@ export type WorkflowDefinition = {
 
 type TriggerData = {
     nodeId?: string;
+    fields?: FormValues;
     webhookPayload?: Record<string, unknown>;
     queryParams?: Record<string, unknown>;
     headers?: Record<string, unknown>;
@@ -45,7 +49,8 @@ type TriggerData = {
 export type WorkflowExecutionData = {
     executionJobId: string;
     userId: number;
-    triggerBy: "manual" | "api" | "schedule" | "webhook" | "email";
+    mode?: "live" | "preview";
+    triggerBy: "form" | "manual" | "api" | "schedule" | "webhook" | "email";
     maxRetries?: number;
     timeout?: number;
     triggerData?: TriggerData;
