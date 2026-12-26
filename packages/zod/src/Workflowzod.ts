@@ -1,4 +1,4 @@
-import { formFields } from "./form";
+import { formFields } from "./form.js";
 import { z } from "zod";
 
 export const PositionSchema = z.object({
