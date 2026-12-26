@@ -1,3 +1,4 @@
+import { startEvents } from "./service/events";
 import express, { urlencoded} from "express";
 import cookieParser from "cookie-parser";
 import cors from "cors";
@@ -25,6 +26,7 @@ app.use("/api/v1" , v1Routes)
 app.use(errorHandlerMiddleware);
 
 
-app.listen(CONFIG.PORT, () => {
+const server = app.listen(CONFIG.PORT, () => {
     console.log(`Server is running on port ${CONFIG.PORT}`);
 })
+await startEvents(server);

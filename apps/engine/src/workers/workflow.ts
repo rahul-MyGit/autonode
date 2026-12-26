@@ -1,3 +1,4 @@
+import { publish } from "../services/eventPublisher";
 import type { WorkflowExecutionData } from "@n8n/zod";
 import { ActionExecutor, type Output } from "../executors/ActionExecutor";
 import { executionOrder } from "./order";
@@ -24,6 +25,7 @@ export class Workflow {
             const parent = edges.find(edge => edge.target === nodeId && outputs.has(edge.source));
             if (nodeId !== start && !parent) continue;
 
+            await publish(this.job, "RUNNING", nodeId);
             try {
                 let output: Output;
                 if (nodeId === start) {
@@ -33,10 +35,12 @@ export class Workflow {
                     const context = { ...Object.fromEntries(outputs), previousNode: outputs.get(parent!.source) };
                     output = await this.executor.executeAction(node, context);
                 }
+                await publish(this.job, "COMPLETED", nodeId);
                 outputs.set(nodeId, output);
                 this.results.push({ nodeId, output });
             } catch (error) {
                 this.results.push({ nodeId, error: (error as Error).message });
+                await publish(this.job, "FAILED", nodeId);
                 throw error;
             }
         }

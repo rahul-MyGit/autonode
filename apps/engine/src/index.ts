@@ -1,3 +1,4 @@
+import { publish } from "./services/eventPublisher";
 import { startSchedules } from "./services/scheduleService";
 import { Worker } from "bullmq";
 import { connection } from "@n8n/queue";
@@ -11,6 +12,7 @@ const worker = new Worker<WorkflowExecutionData>("workflow-queue", async ({ data
     const workflow = new Workflow(data);
     await prisma.workflowExecution.update({ where, data: { status: "RUNNING", startedAt } });
 
+    await publish(data, "RUNNING");
     let error: string | null = null;
     try {
         await workflow.executeInOrder();
@@ -26,6 +28,7 @@ const worker = new Worker<WorkflowExecutionData>("workflow-queue", async ({ data
                 nodeResults: JSON.parse(JSON.stringify(workflow.results))
             }
         });
+        await publish(data, error ? "FAILED" : "COMPLETED");
     }
 }, { connection });
 
