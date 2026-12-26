@@ -12,13 +12,5 @@ export const prisma = new PrismaClient({
   adapter,
 });
 
-async function connectPrismaClient() {
-    try {
-        await prisma.$connect()
-        console.log("CONNECTED TO DATABASE")
-    } catch (error) {
-        console.log("PRISMA CLIENT COULD NOT CONNECT", error)
-    }
-}
 
-connectPrismaClient();
+export { encrypt, loadCredential } from "./credentials";

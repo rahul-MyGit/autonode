@@ -16,6 +16,8 @@
     "typescript": "^5"
   },
   "dependencies": {
-    "bullmq": "^5.71.0"
+    "bullmq": "^5.71.0",
+    "@n8n/db": "workspace:*",
+    "@n8n/zod": "workspace:*"
   }
 }

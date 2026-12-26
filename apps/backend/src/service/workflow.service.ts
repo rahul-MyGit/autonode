@@ -1,20 +1,23 @@
+import { Cron } from "croner";
+import { CustomError } from "@n8n/auth";
 import { prisma } from "@n8n/db";
-import { workflowQueue } from "@n8n/queue";
-import { connectToRedis, createRedisClient } from "@n8n/redis";
+import { enqueueWorkflow, refreshSchedules } from "@n8n/queue";
 import { workflowSchema } from "@n8n/zod";
-import { v4 as uuidv4 } from 'uuid';
 
-const publishToRedis = createRedisClient()
-
-async function connectRedis() {
-    try {
-        await connectToRedis(publishToRedis);
-    } catch (error) {
-        console.error("ERROR CONNECTING TO REDIS", error);
+function validateWorkflow(input: unknown) {
+    const workflow = workflowSchema.parse(input);
+    for (const node of workflow.nodes) {
+        if (node.type !== "scheduletrigger") continue;
+        const expression = node.data.cronExpression || "";
+        try {
+            if (!/^[0-9*,/? -]+$/.test(expression)) throw new Error();
+            new Cron(expression, { paused: true });
+        } catch {
+            throw new CustomError(400, "Enter a valid cron schedule");
+        }
     }
+    return workflow;
 }
-
-connectRedis()
 
 export class WorkflowService {
 
@@ -23,8 +26,8 @@ export class WorkflowService {
         return workflows;
     }
 
-    async saveWorkflow(userId: number, workflowData: any) {
-        const validatedWorkflow = workflowSchema.parse(workflowData);
+    async saveWorkflow(userId: number, workflowData: unknown) {
+        const validatedWorkflow = validateWorkflow(workflowData);
 
         const savedWorkflow = await prisma.workflow.create({
             data: {
@@ -38,7 +41,7 @@ export class WorkflowService {
             },
         });
 
-        //TODO: refresh the cron
+        await refreshSchedules(savedWorkflow.id);
 
         return {
             id: savedWorkflow.id,
@@ -51,7 +54,7 @@ export class WorkflowService {
 
     async getWorkflowById(workflowId: number, userId: number) {
         const workflow = await prisma.workflow.findUnique({ where: { id: workflowId, userId, deletedAt: null } });
-        if (!workflow) throw new Error("Workflow not found");
+        if (!workflow) throw new CustomError(404, "Workflow not found");
         return {
             id: workflow.id,
             name: workflow.name,
@@ -65,15 +68,15 @@ export class WorkflowService {
         };
     }
 
-    async updateWorkflowById(workflowId: number, userId: number, workflowData: any) {
-        const validatedWorkflow = workflowSchema.parse(workflowData);
+    async updateWorkflowById(workflowId: number, userId: number, workflowData: unknown) {
+        const validatedWorkflow = validateWorkflow(workflowData);
 
         const updatedWorkflow = await prisma.workflow.update({
             where: { id: workflowId, userId, deletedAt: null },
             data: validatedWorkflow,
         });
 
-        //TODO: refresh the cron
+        await refreshSchedules(workflowId);
 
         return {
             id: updatedWorkflow.id,
@@ -89,7 +92,7 @@ export class WorkflowService {
             where: { id: workflowId, userId },
             data: { deletedAt: new Date(), active: false },
         });
-        if (!deletedWorkflow) throw new Error("Workflow not found");
+        await refreshSchedules(workflowId);
         return {
             id: deletedWorkflow.id,
             name: deletedWorkflow.name,
@@ -101,47 +104,9 @@ export class WorkflowService {
         }
     }
 
-    async executeWorkflow(workflowId: number, userId: number, metadata: any) {
+    async executeWorkflow(workflowId: number, userId: number) {
         const workflow = await this.getWorkflowById(workflowId, userId);
-
-        let executionJobId = uuidv4();
-        let executionJobData = {
-            executionJobId,
-            userId,
-            triggerBy: "manual",
-            triggerAt: new Date().toISOString(),
-            status: "QUEUED",
-            priority: "NORMAL",
-            workflow : {
-                id: workflow.id,
-                name: workflow.name,
-                nodes: workflow.nodes,
-                edges: workflow.edges,
-                active: workflow.active,
-            },
-            metadata,
-        }
-
-        await workflowQueue.add("execute-workflow", executionJobData, {
-            jobId: executionJobId,
-            removeOnComplete: 1000,
-            removeOnFail: 5000,
-        });
-
-        await publishToRedis.hSet(`execution-jobs:${executionJobId}`, {
-            status: "queued",
-            createdAt: new Date().toISOString(),
-            workflowId: workflow.id,
-            userId,
-          });
-        await publishToRedis.expire(`execution-jobs:${executionJobId}`, 86400);
-
-        return {
-            executionJobId,
-            id: workflow.id,
-            status: executionJobData.status,
-            priority: executionJobData.priority,
-        }
+        return enqueueWorkflow({ ...workflow, userId }, "manual");
     }
 }
 

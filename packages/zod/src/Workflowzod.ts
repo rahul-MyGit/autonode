@@ -1,18 +1,5 @@
 import { z } from "zod";
 
-export const UserCredentialsSchema = z.object({
-    id: z.string(),
-    name: z.string(),
-    appIcon: z.string(),
-    apiName: z.string(),
-    application: z.string(),
-    type: z.string().nullable().optional(),
-    userId: z.string(),
-    createdAt: z.coerce.date().optional(),
-    updatedAt: z.coerce.date().optional(),
-    data: z.any()
-});
-
 export const PositionSchema = z.object({
     x: z.number(),
     y: z.number()
@@ -22,14 +9,14 @@ export const NodeDataSchema = z.object({
     label: z.string(),
     actionType: z.string().optional(),
     application: z.string().optional(),
-    credentials: UserCredentialsSchema.optional(),
-    description: z.string().optional(),
+    credentialId: z.string().optional(),
+    description: z.string().nullish(),
     triggerId: z.string().optional(),
     triggerType: z.string().optional(),
     metadata: z.any().optional(),
     name: z.string().optional(),
     type: z.string().optional(),
-    parameters: z.any().optional(),
+    parameters: z.record(z.string(), z.string()).optional(),
     actionDefination: z.any().optional(),
     cronExpression: z.string().optional(),
     scheduleName: z.string().optional(),
@@ -63,7 +50,7 @@ export const IEdgeSchema = z.object({
 
 export const workflowSchema = z.object({
     name: z.string().min(1),
-    description: z.string().optional(),
+    description: z.string().nullish(),
     active: z.boolean(),
     tags: z.array(z.string()).optional(),
     nodes: z.array(INodeSchema),

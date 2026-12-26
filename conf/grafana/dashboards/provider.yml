@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: Autonode
+    type: file
+    options:
+      path: /var/lib/autonode

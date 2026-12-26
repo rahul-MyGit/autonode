@@ -1,9 +1,20 @@
-import type { Request, Response, NextFunction } from "express";
+import { CustomError } from "@n8n/auth";
+import type { ErrorRequestHandler } from "express";
+import { ZodError } from "zod";
 
-export const errorHandlerMiddleware = (err: Error, req: Request, res: Response, next: NextFunction) => { 
-    res.status(500).json({
-        success: false,
-        message: "Internal Server Error",
-        error: err.message,
-    })
-}
+export const errorHandlerMiddleware: ErrorRequestHandler = (err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    let status = 500;
+    let message = "Internal server error";
+    if (err instanceof CustomError && err.statusCode < 500) {
+        status = err.statusCode;
+        message = err.message;
+    } else if (err instanceof ZodError) {
+        status = 400;
+        message = err.issues[0]?.message || "Invalid input";
+    } else if (err.code === "P2025") {
+        status = 404;
+        message = "Not found";
+    }
+    res.status(status).json({ success: false, message });
+};

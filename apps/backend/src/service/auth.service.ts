@@ -1,3 +1,4 @@
+import { CustomError } from "@n8n/auth";
 import { prisma, type User } from "@n8n/db";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -29,7 +30,7 @@ export class AuthService {
     async signup(email: string, password: string, name: string) {
         const user = await prisma.user.findUnique({ where: { email } });
         if (user) {
-            throw new Error("User Already exist")
+            throw new CustomError(409, "User already exists");
         }
         const hashedPassword = await this.hashPassword(password);
         const newUser = await prisma.user.create({
@@ -44,14 +45,13 @@ export class AuthService {
 
     async login(email: string, password: string) {
         const user = await prisma.user.findUnique({ where: { email } });
-        if (!user) {
-            throw new Error("User not found");
+        if (!user?.password || !await this.comparePassword(password, user.password)) {
+            throw new CustomError(401, "Invalid credentials");
         }
-        const isPasswordCorrect = await this.comparePassword(password, user.password!);
-        if (!isPasswordCorrect) {
-            throw new Error("Invalid credentials");
-        }
+        return this.createSession(user);
+    }
 
+    async createSession(user: User) {
         const accessToken = this.generateAccessToken(user);
         const refreshToken = this.generateRefreshToken(user);
         const hashedRefreshToken = this.createHash(refreshToken);
@@ -60,14 +60,12 @@ export class AuthService {
         );
 
         const updatedUser = await prisma.user.update({
-            where: { email },
+            where: { id: user.id },
             data: { refreshToken: hashedRefreshToken, refreshTokenExpiry: expiresAt },
             select: {
                 id: true,
                 email: true,
                 name: true,
-                refreshToken: true,
-                refreshTokenExpiry: true,
                 createdAt: true,
                 updatedAt: true,
             }
@@ -87,8 +85,6 @@ export class AuthService {
             name: true,
             createdAt: true,
             updatedAt: true,
-            refreshToken: true,
-            refreshTokenExpiry: true,
         } });
         if (!user) throw new Error("User not found");
         return user;

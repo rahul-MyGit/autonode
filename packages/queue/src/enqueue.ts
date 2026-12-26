@@ -1,0 +1,31 @@
+import { prisma } from "@n8n/db";
+import { workflowSchema, type WorkflowExecutionData } from "@n8n/zod";
+import { workflowQueue } from "./queueClient";
+
+type SavedWorkflow = { id: number; name: string; userId: number };
+
+export async function enqueueWorkflow(workflow: SavedWorkflow, triggerBy: WorkflowExecutionData["triggerBy"],
+    triggerData?: WorkflowExecutionData["triggerData"]) {
+    const { id, name, userId } = workflow;
+    const { nodes, edges, active } = workflowSchema.parse(workflow);
+    const run = await prisma.workflowExecution.create({
+        data: { workflowId: id, workflowName: name, userId, status: "QUEUED", triggeredBy: triggerBy, nodeResults: [] }
+    });
+
+    const job: WorkflowExecutionData = {
+        executionJobId: run.id, userId, triggerBy, triggerData,
+        workflow: { id, name, active, nodes, edges }
+    };
+    try {
+        await workflowQueue.add("execute-workflow", job, {
+            jobId: run.id, removeOnComplete: 1000, removeOnFail: 500
+        });
+    } catch (error) {
+        await prisma.workflowExecution.update({
+            where: { id: run.id },
+            data: { status: "FAILED", error: "Queue unavailable", finishedAt: new Date() }
+        });
+        throw error;
+    }
+    return { executionJobId: run.id, id, status: run.status };
+}

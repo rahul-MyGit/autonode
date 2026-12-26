@@ -1,0 +1,18 @@
+{
+  "uid": "autonode",
+  "title": "Autonode",
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Workflow runs per minute",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 9 },
+      "targets": [{ "refId": "A", "expr": "sum by(status) (rate(autonode_duration_seconds_count{job='engine'}[5m])) * 60", "legendFormat": "{{status}}" }]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "API p95 latency (seconds)",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 9 },
+      "targets": [{ "refId": "A", "expr": "histogram_quantile(0.95, sum by(le, operation) (rate(autonode_duration_seconds_bucket{job='backend'}[5m])))", "legendFormat": "{{operation}}" }]
+    }
+  ]
+}
