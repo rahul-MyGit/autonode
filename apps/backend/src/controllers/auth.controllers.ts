@@ -9,7 +9,7 @@ const account = z.object({
     password: z.string().min(1).max(72)
 });
 
-function setSession(res: Response, session: Awaited<ReturnType<typeof authService.login>>) {
+export function setSession(res: Response, session: Awaited<ReturnType<typeof authService.login>>) {
     res.cookie("accessToken", session.accessToken, generateCookieOptions());
     res.cookie("refreshToken", session.refreshToken, generateCookieOptions());
 }
