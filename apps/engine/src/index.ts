@@ -1,39 +1,31 @@
-import { connection } from "@n8n/queue";
-
 import { Worker } from "bullmq";
+import { connection } from "@n8n/queue";
 import { prisma } from "@n8n/db";
+import type { WorkflowExecutionData } from "@n8n/zod";
 import { Workflow } from "./workers/workflow";
 
-const worker = new Worker("workflow-queue", async (job) => {
-    const start = Date.now();
-    const executionData = job.data;
+const worker = new Worker<WorkflowExecutionData>("workflow-queue", async ({ data }) => {
+    const startedAt = new Date();
+    const where = { id: data.executionJobId };
+    const workflow = new Workflow(data);
+    await prisma.workflowExecution.update({ where, data: { status: "RUNNING", startedAt } });
+
+    let error: string | null = null;
     try {
-        await prisma.workflowExecution.create({
+        await workflow.executeInOrder();
+    } catch (cause) {
+        error = (cause as Error).message || "Execution failed";
+        throw cause;
+    } finally {
+        await prisma.workflowExecution.update({
+            where,
             data: {
-                id: executionData.executionJobId,
-                workflowId: executionData.workflow.id,
-                workflowName: executionData.workflow.name,
-                userId: executionData.userId,
-                status: "RUNNING",
-                triggeredBy: executionData.triggerBy,
-                startedAt: new Date(),
-                finishedAt: null,
-                duration: null,
-                error: null,
-                nodeResults: [],
-                metadata: executionData.metadata || {},
+                status: error ? "FAILED" : "COMPLETED", error,
+                finishedAt: new Date(), duration: Date.now() - startedAt.getTime(),
+                nodeResults: JSON.parse(JSON.stringify(workflow.results))
             }
-        })
-
-        // TODO: build the whole graph
-        // TODO: validate for fail fast if there's cycles
-        // TODO: Fetch the order of execution
-        // TODO: Execute in Order
-        // TODO: Update DB as completed
-
-        const workflowObj = new Workflow(executionData);
-        workflowObj.buildGraph();
-    } catch (error) {
-        
+        });
     }
 }, { connection });
+
+worker.on("error", error => console.error("Worker error", error.message));

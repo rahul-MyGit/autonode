@@ -1,25 +1,3 @@
-export enum ExecutionStatus {
-    QUEUED = "queued",
-    RUNNING = "running",
-    COMPLETED = "completed",
-    FAILED = "failed",
-    CANCELLED = "cancelled",
-}
-
-export enum Priority {
-    LOW = "low",
-    NORMAL = "normal",
-    HIGH = "high",
-}
-
-type ExecutionMetadata = {
-    source: string;
-    userAgent: string;
-    ip: string;
-    scheduledTime?: string;
-    nodeId?: string;
-};
-
 export type NodeData = {
     id: string;
     type: string;
@@ -28,8 +6,8 @@ export type NodeData = {
       label?: string;
       triggerId?: string;
       triggerType?: string;
-      description?: string;
-  
+      description?: string | null;
+
       name?: string;
       application?: string;
       actionType?: string;
@@ -38,7 +16,7 @@ export type NodeData = {
       metadata?: Record<string, any>;
     };
 };
-  
+
 export type EdgeData = {
     id: string;
     source: string;
@@ -47,7 +25,7 @@ export type EdgeData = {
 };
 
 export type WorkflowDefinition = {
-    id: string;
+    id: number;
     name: string;
     active: boolean;
     nodes: NodeData[];
@@ -65,15 +43,10 @@ type TriggerData = {
 }
 export type WorkflowExecutionData = {
     executionJobId: string;
-    workflowId: number;
     userId: number;
     triggerBy: "manual" | "api" | "schedule" | "webhook" | "email";
-    triggerAt: string;
-    status: ExecutionStatus;
-    priority: Priority;
     maxRetries?: number;
     timeout?: number;
-    metadata?: ExecutionMetadata;
     triggerData?: TriggerData;
     workflow: WorkflowDefinition;
 };

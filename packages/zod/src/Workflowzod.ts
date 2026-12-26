@@ -23,7 +23,7 @@ export const NodeDataSchema = z.object({
     actionType: z.string().optional(),
     application: z.string().optional(),
     credentials: UserCredentialsSchema.optional(),
-    description: z.string().optional(),
+    description: z.string().nullish(),
     triggerId: z.string().optional(),
     triggerType: z.string().optional(),
     metadata: z.any().optional(),
@@ -63,7 +63,7 @@ export const IEdgeSchema = z.object({
 
 export const workflowSchema = z.object({
     name: z.string().min(1),
-    description: z.string().optional(),
+    description: z.string().nullish(),
     active: z.boolean(),
     tags: z.array(z.string()).optional(),
     nodes: z.array(INodeSchema),

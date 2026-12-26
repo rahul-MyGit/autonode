@@ -1,20 +1,6 @@
 import { prisma } from "@n8n/db";
-import { workflowQueue } from "@n8n/queue";
-import { connectToRedis, createRedisClient } from "@n8n/redis";
+import { enqueueWorkflow } from "@n8n/queue";
 import { workflowSchema } from "@n8n/zod";
-import { v4 as uuidv4 } from 'uuid';
-
-const publishToRedis = createRedisClient()
-
-async function connectRedis() {
-    try {
-        await connectToRedis(publishToRedis);
-    } catch (error) {
-        console.error("ERROR CONNECTING TO REDIS", error);
-    }
-}
-
-connectRedis()
 
 export class WorkflowService {
 
@@ -101,47 +87,9 @@ export class WorkflowService {
         }
     }
 
-    async executeWorkflow(workflowId: number, userId: number, metadata: any) {
+    async executeWorkflow(workflowId: number, userId: number) {
         const workflow = await this.getWorkflowById(workflowId, userId);
-
-        let executionJobId = uuidv4();
-        let executionJobData = {
-            executionJobId,
-            userId,
-            triggerBy: "manual",
-            triggerAt: new Date().toISOString(),
-            status: "QUEUED",
-            priority: "NORMAL",
-            workflow : {
-                id: workflow.id,
-                name: workflow.name,
-                nodes: workflow.nodes,
-                edges: workflow.edges,
-                active: workflow.active,
-            },
-            metadata,
-        }
-
-        await workflowQueue.add("execute-workflow", executionJobData, {
-            jobId: executionJobId,
-            removeOnComplete: 1000,
-            removeOnFail: 5000,
-        });
-
-        await publishToRedis.hSet(`execution-jobs:${executionJobId}`, {
-            status: "queued",
-            createdAt: new Date().toISOString(),
-            workflowId: workflow.id,
-            userId,
-          });
-        await publishToRedis.expire(`execution-jobs:${executionJobId}`, 86400);
-
-        return {
-            executionJobId,
-            id: workflow.id,
-            status: executionJobData.status,
-            priority: executionJobData.priority,
-        }
+        return enqueueWorkflow({ ...workflow, userId }, "manual");
     }
 }
 
