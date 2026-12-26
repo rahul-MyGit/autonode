@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { sendMessage } from "./providers";
+import { sendMessage, complete } from "./providers";
 import { callWebhook } from "./webhook";
 
 
@@ -17,3 +17,17 @@ for (const provider of ["Telegram", "WhatsApp", "Resend"]) {
 test("webhook rejects internal addresses", async () => {
     await expect(callWebhook({ url: "http://127.0.0.1" })).rejects.toThrow("public");
 });
+
+for (const provider of ["OpenAI", "OpenRouter", "Gemini"]) {
+    test(provider + " normalizes completions and rejects empty responses", async () => {
+        const body = provider === "Gemini"
+            ? { candidates: [{ content: { parts: [{ text: "ok" }] } }] }
+            : { choices: [{ message: { content: "ok" } }] };
+        const mock = spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(body))
+            .mockResolvedValueOnce(Response.json({}));
+        const run = () => complete(provider, { model: "test", prompt: "hello" }, "mock");
+        expect((await run()).content).toBe("ok");
+        await expect(run()).rejects.toThrow("Empty");
+        mock.mockRestore();
+    });
+}

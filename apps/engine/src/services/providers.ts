@@ -32,3 +32,27 @@ export function sendMessage(provider: string, params: Fields, credentials: Field
     }
     throw new Error("Unsupported provider");
 }
+
+export async function complete(provider: string, params: Fields, apiKey: string) {
+    const { model, prompt } = params;
+    if (!model || !prompt) throw new Error("Model and prompt required");
+    const headers = { "Content-Type": "application/json" };
+    let content: string | undefined;
+    if (provider === "Gemini") {
+        const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model);
+        const response = await request(url + ":generateContent", {
+            method: "POST", headers: { ...headers, "x-goog-api-key": apiKey },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        }) as { candidates?: { content: { parts: { text: string }[] } }[] };
+        content = response.candidates?.[0]?.content.parts.map(part => part.text).join("");
+    } else {
+        const base = provider === "OpenAI" ? "https://api.openai.com" : "https://openrouter.ai/api";
+        const response = await request(base + "/v1/chat/completions", {
+            method: "POST", headers: { ...headers, Authorization: "Bearer " + apiKey },
+            body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }] })
+        }) as { choices?: { message: { content: string } }[] };
+        content = response.choices?.[0]?.message.content;
+    }
+    if (!content) throw new Error("Empty AI response");
+    return { content, provider, model };
+}

@@ -34,6 +34,13 @@ export class ActionExecutor {
         for (const [key, value] of Object.entries(parameters)) params[key] = resolveValue(value, context);
         if (actionType === "WebHookNodeType") return callWebhook(params);
 
+        const models: Record<string, string> = { openAiNodeType: "OpenAI", openRouterNodeType: "OpenRouter", geminiNodeType: "Gemini" };
+        const model = models[actionType || ""];
+        if (model) {
+            const { askAI } = await import("../workers/ai-worker");
+            return askAI({ userId: this.userId, credentialId: node.data.credentialId || "", provider: model, params });
+        }
+
         const provider = actionType?.replace(/NodeType$/, "");
         if (!provider || !["Telegram", "WhatsApp", "Resend"].includes(provider)) {
             throw new Error("Unknown action: " + actionType);
