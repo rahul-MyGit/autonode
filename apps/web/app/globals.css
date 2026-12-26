@@ -54,3 +54,6 @@ aside svg { width: 18px; flex: none; }
 .list > .row + .row { border-top: 1px solid var(--line); }
 .list a, .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .badge { background: var(--soft); color: var(--green); padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+.tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); overflow: auto; }
+.tabs a { padding: 10px 0; text-transform: capitalize; }
+.current { color: var(--green); border-bottom: 2px solid; font-weight: 600; }

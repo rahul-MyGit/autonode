@@ -1,14 +1,27 @@
 "use client";
 
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+import { Credentials } from "./credentials";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Trash2, Workflow } from "lucide-react";
 import { api, type Summary } from "../../api";
 
 export default function Dashboard() {
+    return <Suspense><Tabs /></Suspense>;
+}
+
+function Tabs() {
+    const tab = useSearchParams().get("tab") || "workflows";
     return <section className="content stack">
         <h1>Dashboard</h1>
-        <Workflows />
+        <nav className="tabs">
+            {["workflows", "credentials"].map(name =>
+                <Link key={name} className={name === tab ? "current" : ""} href={"/dashboard?tab=" + name}>{name}</Link>
+            )}
+        </nav>
+        {tab === "credentials" ? <Credentials /> : <Workflows />}
     </section>;
 }
 
