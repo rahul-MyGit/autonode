@@ -1,3 +1,6 @@
+import { loadCredential } from "@n8n/db";
+import { callWebhook } from "../services/webhook";
+import { sendMessage } from "../services/providers";
 import type { NodeData } from "@n8n/zod";
 
 export type Output = Record<string, unknown>;
@@ -16,6 +19,8 @@ export function resolveValue(value: string, context: Output) {
 }
 
 export class ActionExecutor {
+    constructor(private userId: number) {}
+
     async executeAction(node: NodeData, context: Output): Promise<Output> {
         const { actionType, parameters = {} } = node.data;
         if (actionType === "EchoNodeType") {
@@ -25,6 +30,15 @@ export class ActionExecutor {
                 echoedAt: new Date().toISOString()
             };
         }
-        throw new Error("Unknown action: " + actionType);
+        const params: Record<string, string> = {};
+        for (const [key, value] of Object.entries(parameters)) params[key] = resolveValue(value, context);
+        if (actionType === "WebHookNodeType") return callWebhook(params);
+
+        const provider = actionType?.replace(/NodeType$/, "");
+        if (!provider || !["Telegram", "WhatsApp", "Resend"].includes(provider)) {
+            throw new Error("Unknown action: " + actionType);
+        }
+        const credentials = await loadCredential(this.userId, node.data.credentialId || "", provider);
+        return await sendMessage(provider, params, credentials) as Output;
     }
 }

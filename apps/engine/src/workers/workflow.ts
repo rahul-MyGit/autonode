@@ -3,10 +3,12 @@ import { ActionExecutor, type Output } from "../executors/ActionExecutor";
 import { executionOrder } from "./order";
 
 export class Workflow {
-    private executor = new ActionExecutor();
+    private executor: ActionExecutor;
     results: { nodeId: string; output?: Output; error?: string }[] = [];
 
-    constructor(private job: WorkflowExecutionData) {}
+    constructor(private job: WorkflowExecutionData) {
+        this.executor = new ActionExecutor(job.userId);
+    }
 
     async executeInOrder() {
         const { workflow, triggerBy, triggerData, executionJobId } = this.job;

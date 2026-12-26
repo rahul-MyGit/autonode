@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { ActionExecutor, resolveValue } from "./ActionExecutor";
 
 test("Echo reads nested output by ID or previousNode", async () => {
-    const action = new ActionExecutor();
+    const action = new ActionExecutor(1);
     const first = { data: { body: "hello" } };
     const node = {
         id: "second", position: { x: 0, y: 0 }, type: "action",
