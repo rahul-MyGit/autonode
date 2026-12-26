@@ -1,7 +1,7 @@
 import executions from "./executions.routes";
 import { Router } from "express";
 import { isProtected } from "../middleware/auth.middleware";
-import { saveWorkflow, getWorkflow, getWorkflowById, updateWorkflowById, deleteWorkflowById, executeWorkflow } from "../controllers/workflow.controller";
+import { saveWorkflow, getWorkflow, getWorkflowById, updateWorkflowById, deleteWorkflowById, executeWorkflow, previewForm } from "../controllers/workflow.controller";
 
 const router = Router();
 router.use("/executions", executions);
@@ -12,6 +12,7 @@ router.get("/:id" , isProtected, getWorkflowById);
 router.put("/:id" , isProtected, updateWorkflowById);
 router.delete("/:id" , isProtected, deleteWorkflowById);
 
+router.post("/preview/:id", isProtected, previewForm);
 router.post("/execute/:id", isProtected, executeWorkflow);
 
 

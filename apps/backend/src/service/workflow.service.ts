@@ -2,7 +2,7 @@ import { Cron } from "croner";
 import { CustomError } from "@n8n/auth";
 import { prisma } from "@n8n/db";
 import { enqueueWorkflow, refreshSchedules } from "@n8n/queue";
-import { workflowSchema } from "@n8n/zod";
+import { validateSubmission, workflowSchema } from "@n8n/zod";
 
 function validateWorkflow(input: unknown) {
     const workflow = workflowSchema.parse(input);
@@ -102,6 +102,23 @@ export class WorkflowService {
             updatedAt: deletedWorkflow.updatedAt,
             deletedAt: deletedWorkflow.deletedAt
         }
+    }
+
+    async previewForm(workflowId: number, userId: number, nodeId: string, fields: unknown, draft?: unknown) {
+        const saved = await this.getWorkflowById(workflowId, userId);
+        const workflow = workflowSchema.parse(draft ?? saved);
+        const form = workflow.nodes.find(node => node.id === nodeId);
+        if (form?.type !== "formtrigger" || !form.data.fields) {
+            throw new CustomError(400, "Select a form trigger");
+        }
+
+        const { values, errors } = validateSubmission(form.data.fields, fields);
+        if (Object.keys(errors).length) return { errors };
+
+        // Preview the editor snapshot without changing the saved graph or its schedules.
+        const snapshot = { ...workflow, id: workflowId, userId, active: false };
+        const run = await enqueueWorkflow(snapshot, "form", { nodeId, fields: values });
+        return { run };
     }
 
     async executeWorkflow(workflowId: number, userId: number) {

@@ -8,12 +8,16 @@ export async function enqueueWorkflow(workflow: SavedWorkflow, triggerBy: Workfl
     triggerData?: WorkflowExecutionData["triggerData"]) {
     const { id, name, userId } = workflow;
     const { nodes, edges, active } = workflowSchema.parse(workflow);
+    const mode = triggerBy === "form" ? "preview" : "live";
     const run = await prisma.workflowExecution.create({
-        data: { workflowId: id, workflowName: name, userId, status: "QUEUED", triggeredBy: triggerBy, nodeResults: [] }
+        data: {
+            workflowId: id, workflowName: name, userId, status: "QUEUED", triggeredBy: triggerBy,
+            nodeResults: [], metadata: { mode, nodeId: triggerData?.nodeId }
+        }
     });
 
     const job: WorkflowExecutionData = {
-        executionJobId: run.id, userId, triggerBy, triggerData,
+        executionJobId: run.id, userId, mode, triggerBy, triggerData,
         workflow: { id, name, active, nodes, edges }
     };
     try {
