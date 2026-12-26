@@ -1,3 +1,4 @@
+import { formFields } from "./form";
 import { z } from "zod";
 
 export const PositionSchema = z.object({
@@ -7,6 +8,7 @@ export const PositionSchema = z.object({
 
 export const NodeDataSchema = z.object({
     label: z.string(),
+    fields: formFields.optional(),
     actionType: z.string().optional(),
     application: z.string().optional(),
     credentialId: z.string().optional(),
@@ -38,7 +40,7 @@ export const INodeSchema = z.object({
     measured: MeasuredSchema.optional(),
     selected: z.boolean().optional(),
     dragging: z.boolean().optional()
-  });
+  }).refine(node => node.type !== "formtrigger" || !!node.data.fields, "Form needs fields");
 
 export const IEdgeSchema = z.object({
     workflowId: z.string().optional(),
