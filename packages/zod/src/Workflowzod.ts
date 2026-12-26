@@ -16,7 +16,7 @@ export const NodeDataSchema = z.object({
     metadata: z.any().optional(),
     name: z.string().optional(),
     type: z.string().optional(),
-    parameters: z.any().optional(),
+    parameters: z.record(z.string(), z.string()).optional(),
     actionDefination: z.any().optional(),
     cronExpression: z.string().optional(),
     scheduleName: z.string().optional(),

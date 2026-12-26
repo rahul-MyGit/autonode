@@ -12,7 +12,8 @@ export type NodeData = {
       application?: string;
       actionType?: string;
       credentialId?: string;
-      parameters?: Record<string, any>;
+      parameters?: Record<string, string>;
+      cronExpression?: string;
       metadata?: Record<string, any>;
     };
 };
