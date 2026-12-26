@@ -2,7 +2,7 @@ import { inbox } from "../services/gmail";
 import { loadCredential } from "@n8n/db";
 import { callWebhook } from "../services/webhook";
 import { sendMessage } from "../services/providers";
-import type { NodeData } from "@n8n/zod";
+import type { NodeData, WorkflowExecutionData } from "@n8n/zod";
 
 export type Output = Record<string, unknown>;
 
@@ -20,7 +20,28 @@ export function resolveValue(value: string, context: Output) {
 }
 
 export class ActionExecutor {
-    constructor(private userId: number) {}
+    constructor(private userId: number, private mode: WorkflowExecutionData["mode"] = "live") {}
+
+    private preview(actionType?: string): Output {
+        switch (actionType) {
+            case "openAiNodeType":
+            case "openRouterNodeType":
+            case "geminiNodeType":
+                return { sample: true, content: "Sample AI response" };
+            case "GmailTrigger":
+                return { sample: true, from: "sender@example.com", subject: "Example", content: "Sample email" };
+            case "WebHookNodeType":
+                return { sample: true, status: 200, data: { ok: true }, content: "Sample webhook response" };
+            case "TelegramNodeType":
+                return { sample: true, ok: true, result: { message_id: 1 } };
+            case "WhatsAppNodeType":
+                return { sample: true, sid: "sample-message" };
+            case "ResendNodeType":
+                return { sample: true, id: "sample-email" };
+            default:
+                throw new Error("Unsupported preview action");
+        }
+    }
 
     async executeAction(node: NodeData, context: Output): Promise<Output> {
         const { actionType, parameters = {} } = node.data;
@@ -33,6 +54,7 @@ export class ActionExecutor {
         }
         const params: Record<string, string> = {};
         for (const [key, value] of Object.entries(parameters)) params[key] = resolveValue(value, context);
+        if (this.mode === "preview") return this.preview(actionType);
         if (actionType === "WebHookNodeType") return callWebhook(params);
 
         if (actionType === "GmailTrigger") {

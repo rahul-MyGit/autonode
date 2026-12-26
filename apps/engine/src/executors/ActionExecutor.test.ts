@@ -12,3 +12,17 @@ test("Echo reads nested output by ID or previousNode", async () => {
     expect(result.message).toBe("hello hello");
     expect(() => resolveValue("{{first.secret}}", { first })).toThrow("Missing output");
 });
+
+test("preview resolves templates but never dispatches external actions", async () => {
+    const executor = new ActionExecutor(1, "preview");
+    const node = { id: "action", type: "action", position: { x: 0, y: 0 } };
+    const run = (actionType: string, message = "Hello") =>
+        executor.executeAction({ ...node, data: { actionType, parameters: { message } } }, {});
+
+    for (const type of ["openAiNodeType", "openRouterNodeType", "geminiNodeType", "GmailTrigger",
+        "WebHookNodeType", "TelegramNodeType", "WhatsAppNodeType", "ResendNodeType"]) {
+        expect((await run(type)).sample).toBe(true);
+    }
+    await expect(run("unknown")).rejects.toThrow("Unsupported preview action");
+    await expect(run("TelegramNodeType", "{{missing.key}}")).rejects.toThrow("Missing output");
+});

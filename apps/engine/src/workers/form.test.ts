@@ -43,3 +43,19 @@ test("rejects missing triggers, invalid input and live form jobs", async () => {
         expect(run.results).toHaveLength(0);
     }
 });
+
+test("a form can pass a sample AI result to a real local Echo", async () => {
+    const data = job();
+    data.workflow.nodes.push({
+        id: "ai", type: "action", position: { x: 0, y: 0 },
+        data: { actionType: "openAiNodeType", parameters: { prompt: "{{previousNode.fields.email}}" } }
+    });
+    data.workflow.edges = [
+        { id: "1", source: "contact", target: "ai" },
+        { id: "2", source: "ai", target: "reply" }
+    ];
+    data.workflow.nodes.find(node => node.id === "reply")!.data.parameters = { message: "{{previousNode.content}}" };
+    const run = new Workflow(data);
+    await run.executeInOrder();
+    expect(run.results[2]?.output?.message).toBe("Sample AI response");
+});

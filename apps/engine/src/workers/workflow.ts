@@ -8,7 +8,7 @@ export class Workflow {
     results: { nodeId: string; output?: Output; error?: string }[] = [];
 
     constructor(private job: WorkflowExecutionData) {
-        this.executor = new ActionExecutor(job.userId);
+        this.executor = new ActionExecutor(job.userId, job.mode);
     }
 
     private formInput() {
@@ -44,9 +44,6 @@ export class Workflow {
                     output = { executionJobId, triggeredBy: triggerBy, timestamp: new Date().toISOString(), ...triggerData };
                 } else {
                     if (node.type !== "action") throw new Error("Expected an action");
-                    if (this.job.mode === "preview" && node.data.actionType !== "EchoNodeType") {
-                        throw new Error("Only Echo is supported in preview");
-                    }
                     const context = { ...Object.fromEntries(outputs), previousNode: outputs.get(parent!.source) };
                     output = await this.executor.executeAction(node, context);
                 }
