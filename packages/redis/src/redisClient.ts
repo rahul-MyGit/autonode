@@ -1,5 +1,5 @@
 import CONFIG from "@n8n/config";
-import { createClient, RedisClientType} from "redis";
+import { createClient, type RedisClientType} from "redis";
 
 export function createRedisClient(): RedisClientType {
     const redisConf = redisConfig();

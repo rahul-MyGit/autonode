@@ -1,4 +1,4 @@
-//TODO: Implement the engine
+import { connection } from "@n8n/queue";
 
 import { Worker } from "bullmq";
 import { prisma } from "@n8n/db";
@@ -36,4 +36,4 @@ const worker = new Worker("workflow-queue", async (job) => {
     } catch (error) {
         
     }
-});
+}, { connection });
