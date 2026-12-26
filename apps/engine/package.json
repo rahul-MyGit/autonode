@@ -24,6 +24,7 @@
     "@n8n/queue": "workspace:*",
     "croner": "^9.1.0",
     "ipaddr.js": "^2.3.0",
-    "undici": "^7.24.0"
+    "undici": "^7.24.0",
+    "@n8n/monitoring": "workspace:*"
   }
 }
