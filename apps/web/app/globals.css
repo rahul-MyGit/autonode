@@ -96,3 +96,10 @@ pre { max-height: 380px; overflow: auto; font: 13px/1.65 var(--font-geist-mono),
 .field-item code { font-size: 12px; color: var(--green); }
 label.check { display: flex; align-items: center; gap: 8px; }
 .check input { width: auto; accent-color: var(--green); }
+
+.form-preview { width: min(500px, 94vw); max-height: 90dvh; border: 1px solid var(--line); border-radius: 16px; color: var(--ink); padding: clamp(16px, 4vw, 28px); overflow-wrap: anywhere; }
+.form-preview::backdrop { background: #10252270; }
+.form-view label { margin-bottom: 5px; }
+.form-view p { margin-top: 4px; font-size: 13px; }
+.form-view [aria-invalid="true"] { border-color: #af3522; }
+.form-view :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }

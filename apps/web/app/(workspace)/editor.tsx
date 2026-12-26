@@ -4,6 +4,7 @@ import "@xyflow/react/dist/style.css";
 import { useEffect, useState } from "react";
 import { ReactFlow, type ReactFlowInstance, type XYPosition, Background, Controls, MiniMap, addEdge, useNodesState, useEdgesState, type Edge } from "@xyflow/react";
 import { Play, Plus, Save } from "lucide-react";
+import { FormPreview } from "./form-preview";
 import { FormFields } from "./form-fields";
 import { Settings } from "./settings";
 import { Triggers, formDragType } from "./triggers";
@@ -130,6 +131,7 @@ export function Editor({ workflowId }: { workflowId?: number }) {
                 <Triggers add={add} />
                 <button onClick={() => add("action", "Echo")}><Plus size={16} />Add action</button>
                 {current && <>
+                    {current.type === "formtrigger" && <FormPreview key={current.id} node={current} />}
                     <Settings key={current.id} node={current} id={id} update={update} />
                     {current.type === "formtrigger" && <FormFields key={current.id} nodes={nodes}
                         fields={current.data.fields || []} onChange={fields => update({ ...current.data, fields })} />}
