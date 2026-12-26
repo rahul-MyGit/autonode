@@ -6,7 +6,7 @@ export function generateCookieOptions() {
     return {
       httpOnly: true,
       secure: CONFIG.NODE_ENV === "production",
-      sameSite: CONFIG.NODE_ENV === "production" ? "none" as const : "lax" as const,
+      sameSite: "lax" as const,
       maxAge: ms(expiry as StringValue),
     };
   }

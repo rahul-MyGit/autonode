@@ -7,7 +7,7 @@ import { errorHandlerMiddleware } from "./middleware/error.middleware";
 import  CONFIG from "@n8n/config";
 
 const app = express();
-app.use(cors());
+app.use(cors({ origin: CONFIG.WEB_URL, credentials: true }));
 app.use(express.json());
 
 

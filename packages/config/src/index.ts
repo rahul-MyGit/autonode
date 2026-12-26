@@ -1,4 +1,5 @@
 export const CONFIG = {
+    WEB_URL: process.env.WEB_URL || "http://localhost:3001",
     PORT: Number(process.env.PORT) || 3003,
     NODE_ENV: process.env.NODE_ENV || "development",
     JWT_SECRET: process.env.JWT_SECRET || "secret",
