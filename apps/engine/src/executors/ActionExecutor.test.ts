@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { ActionExecutor, resolveValue } from "./ActionExecutor";
 
 test("Echo reads nested output by ID or previousNode", async () => {
@@ -25,4 +25,19 @@ test("preview resolves templates but never dispatches external actions", async (
     }
     await expect(run("unknown")).rejects.toThrow("Unsupported preview action");
     await expect(run("TelegramNodeType", "{{missing.key}}")).rejects.toThrow("Missing output");
+});
+
+test("a preview never calls the webhook client", async () => {
+    const webhook = await import("../services/webhook");
+    const send = spyOn(webhook, "callWebhook").mockRejectedValue(new Error("Unexpected request"));
+    try {
+        const executor = new ActionExecutor(1, "preview");
+        await executor.executeAction({
+            id: "send", type: "action", position: { x: 0, y: 0 },
+            data: { actionType: "WebHookNodeType", parameters: { url: "https://example.test" } }
+        }, {});
+        expect(send).not.toHaveBeenCalled();
+    } finally {
+        send.mockRestore();
+    }
 });
