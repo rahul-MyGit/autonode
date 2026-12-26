@@ -1,3 +1,4 @@
+import { startSchedules } from "./services/scheduleService";
 import { Worker } from "bullmq";
 import { connection } from "@n8n/queue";
 import { prisma } from "@n8n/db";
@@ -29,3 +30,5 @@ const worker = new Worker<WorkflowExecutionData>("workflow-queue", async ({ data
 }, { connection });
 
 worker.on("error", error => console.error("Worker error", error.message));
+
+await startSchedules();

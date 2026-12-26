@@ -1,5 +1,5 @@
 import { prisma } from "@n8n/db";
-import { enqueueWorkflow, workflowQueue } from "@n8n/queue";
+import { enqueueWorkflow, workflowQueue, schedules } from "@n8n/queue";
 import assert from "node:assert/strict";
 
 const user = await prisma.user.create({ data: { email: crypto.randomUUID() + "@example.test" } });
@@ -33,5 +33,6 @@ try {
     await prisma.workflow.deleteMany({ where: { userId: user.id } });
     await prisma.user.delete({ where: { id: user.id } });
     await workflowQueue.close();
+    await schedules.close();
     await prisma.$disconnect();
 }

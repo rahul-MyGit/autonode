@@ -1,5 +1,5 @@
 import { prisma } from "@n8n/db";
-import { enqueueWorkflow } from "@n8n/queue";
+import { enqueueWorkflow, refreshSchedules } from "@n8n/queue";
 import { workflowSchema } from "@n8n/zod";
 
 export class WorkflowService {
@@ -24,7 +24,7 @@ export class WorkflowService {
             },
         });
 
-        //TODO: refresh the cron
+        await refreshSchedules(savedWorkflow.id);
 
         return {
             id: savedWorkflow.id,
@@ -59,7 +59,7 @@ export class WorkflowService {
             data: validatedWorkflow,
         });
 
-        //TODO: refresh the cron
+        await refreshSchedules(workflowId);
 
         return {
             id: updatedWorkflow.id,
@@ -75,7 +75,7 @@ export class WorkflowService {
             where: { id: workflowId, userId },
             data: { deletedAt: new Date(), active: false },
         });
-        if (!deletedWorkflow) throw new Error("Workflow not found");
+        await refreshSchedules(workflowId);
         return {
             id: deletedWorkflow.id,
             name: deletedWorkflow.name,
