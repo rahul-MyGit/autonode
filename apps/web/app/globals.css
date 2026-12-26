@@ -60,3 +60,26 @@ aside svg { width: 18px; flex: none; }
 summary { font-weight: 600; cursor: pointer; }
 .run { width: 100%; margin-top: 12px; flex-wrap: wrap; }
 pre { max-height: 380px; overflow: auto; font: 13px/1.65 var(--font-geist-mono), monospace; color: #d7f7e8; background: var(--ink); padding: 16px; border-radius: 10px; }
+.editor { height: 100dvh; display: flex; flex-direction: column; }
+.toolbar { padding: 14px 20px; background: white; border-bottom: 1px solid var(--line); }
+.toolbar input { max-width: 320px; font-weight: 600; }
+.toolbar label { display: flex; margin-left: auto; }
+.studio { display: grid; grid-template-columns: 1fr 290px; flex: 1; min-height: 0; }
+.canvas { min-width: 0; min-height: 0; }
+.inspector { background: white; border-left: 1px solid var(--line); padding: 18px; overflow: auto; }
+.inspector a { color: var(--green); }
+.node { background: white; border: 1px solid #bacfc9; border-radius: 14px; padding: 16px; display: flex; align-items: center; gap: 14px; width: 186px; box-shadow: 0 3px 8px #173c2c0a; }
+.node svg { color: var(--green); flex: none; }
+.node strong { display: block; overflow-wrap: anywhere; }
+.node small { font-size: 10px; }
+.node .react-flow__handle { background: var(--green); width: 11px; height: 11px; }
+.selected .node, .COMPLETED .node { outline: 2px solid var(--green); }
+.FAILED .node { outline: 2px solid #b32c2e; }
+.RUNNING .node { outline: 2px solid #e3a617; }
+@media (max-width: 900px) {
+    .editor { height: calc(100dvh - 60px); }
+    .toolbar { flex-wrap: wrap; padding: 8px; }
+    .toolbar input { max-width: 100%; }
+    .studio { grid-template-columns: 100%; grid-template-rows: 55% 45%; }
+    .react-flow__minimap { display: none; }
+}
