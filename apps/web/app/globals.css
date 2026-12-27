@@ -103,3 +103,8 @@ label.check { display: flex; align-items: center; gap: 8px; }
 .form-view p { margin-top: 4px; font-size: 13px; }
 .form-view [aria-invalid="true"] { border-color: #af3522; }
 .form-view :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
+.public-form { width: min(100%, 540px); min-width: 0; padding: clamp(20px, 5vw, 36px); overflow-wrap: anywhere; }
+.public-form .brand { align-self: flex-start; font-size: 17px; }
+.public-form h1 { line-height: 1.16; }
+.public-form .form-view .primary { min-width: 120px; }
