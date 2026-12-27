@@ -48,6 +48,7 @@ type TriggerData = {
 }
 export type WorkflowExecutionData = {
     executionJobId: string;
+    versionId?: number;
     userId: number;
     mode?: "live" | "preview";
     triggerBy: "form" | "manual" | "api" | "schedule" | "webhook" | "email";

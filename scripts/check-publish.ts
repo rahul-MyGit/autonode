@@ -1,3 +1,4 @@
+import { schedules, workflowQueue } from "@n8n/queue";
 import { formService, reserveSubmission, resolveForm } from "../apps/backend/src/service/form.service";
 import assert from "node:assert/strict";
 import { prisma } from "@n8n/db";
@@ -41,11 +42,32 @@ try {
     assert.notEqual(rotated.token, live.token);
     await assert.rejects(formService.definition(live.token));
     const { submissionId, ...definition } = await formService.definition(rotated.token);
+    await assert.rejects(formService.submit(rotated.token, 1, submissionId, {}), /Reload/);
+    const errors = await formService.submit(rotated.token, 2, submissionId, { email: "invalid" });
+    assert(errors?.email);
+    assert.equal(await prisma.workflowExecution.count({ where: { workflowId: id } }), 0);
     const current = await resolveForm(rotated.token);
     const attempts = await Promise.all([1, 2, 3].map(() => reserveSubmission(current, submissionId)));
     assert.equal(attempts.filter(item => item.created).length, 1);
     assert.equal(new Set(attempts.map(item => item.run.id)).size, 1);
     assert.deepEqual(JSON.parse(JSON.stringify(definition)), { title: "Contact", fields, version: 2 });
+    const url = "http://127.0.0.1:" + process.env.PORT + "/api/v1/f/" + rotated.token;
+    const body = JSON.stringify({ version: 2, submissionId: crypto.randomUUID(), fields: { email: "user@example.com" } });
+    const submit = () => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body });
+    for (const response of await Promise.all([submit(), submit()])) {
+        assert.equal(response.status, 202);
+        assert.equal((await response.json()).data, null);
+    }
+    const where = { workflowId: id, submissionId: JSON.parse(body).submissionId };
+    assert.equal(await prisma.workflowExecution.count({ where }), 1);
+    for (let i = 0; i < 50; i++) {
+        if (await prisma.workflowExecution.count({ where: { ...where, status: "COMPLETED" } })) break;
+        await Bun.sleep(100);
+    }
+    const run = await prisma.workflowExecution.findFirstOrThrow({ where });
+    assert.equal(run.status, "COMPLETED");
+    assert.equal(run.versionId, live.versionId);
+    assert(JSON.stringify(run.nodeResults).includes("user@example.com"));
     await publishService.unpublish(id, user.id);
     await assert.rejects(formService.definition(rotated.token));
     assert.deepEqual((await publishService.links(id, user.id)).links, []);
@@ -54,5 +76,5 @@ try {
 } finally {
     await prisma.workflow.delete({ where: { id } });
     await prisma.user.delete({ where: { id: user.id } });
-    await prisma.$disconnect();
+    await Promise.all([workflowQueue.close(), schedules.close(), prisma.$disconnect()]);
 }

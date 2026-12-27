@@ -14,8 +14,9 @@ export class Workflow {
     private formInput() {
         const { mode, triggerData, workflow } = this.job;
         const node = workflow.nodes.find(item => item.id === triggerData?.nodeId);
-        if (mode !== "preview" || node?.type !== "formtrigger" || !node.data.fields) {
-            throw new Error("Invalid form preview");
+        const published = mode === "live" && workflow.active && this.job.versionId;
+        if ((!published && mode !== "preview") || node?.type !== "formtrigger" || !node.data.fields) {
+            throw new Error("Invalid form trigger");
         }
         const { values, errors } = validateSubmission(node.data.fields, triggerData?.fields);
         if (Object.keys(errors).length) throw new Error("Invalid form submission");

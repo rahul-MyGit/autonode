@@ -34,7 +34,7 @@ test("only the selected form and its descendants run", async () => {
     expect(run.results[1]?.output?.message).toBe("ada@example.com");
 });
 
-test("rejects missing triggers, invalid input and live form jobs", async () => {
+test("rejects missing triggers, invalid input and unversioned live form jobs", async () => {
     const data = job();
     for (const change of [{ triggerData: {} }, { mode: "live" as const },
         { triggerData: { nodeId: "contact", fields: { email: "bad" } } }]) {
@@ -58,4 +58,13 @@ test("a form can pass a sample AI result to a real local Echo", async () => {
     const run = new Workflow(data);
     await run.executeInOrder();
     expect(run.results[2]?.output?.message).toBe("Sample AI response");
+});
+
+test("live forms use the selected published branch", async () => {
+    const data = job();
+    data.workflow.active = true;
+    const run = new Workflow({ ...data, mode: "live", versionId: 1 });
+    await run.executeInOrder();
+    expect(run.results.map(item => item.nodeId)).toEqual(["contact", "reply"]);
+    expect(run.results[1]?.output?.message).toBe("ada@example.com");
 });

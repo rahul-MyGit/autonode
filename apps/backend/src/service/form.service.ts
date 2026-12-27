@@ -1,6 +1,7 @@
 import { CustomError } from "@n8n/auth";
 import { prisma, type Prisma } from "@n8n/db";
-import { workflowSchema } from "@n8n/zod";
+import { queueRun } from "@n8n/queue";
+import { validateSubmission, workflowSchema } from "@n8n/zod";
 
 export async function checkRunQuota(tx: Prisma.TransactionClient, userId: number) {
     const since = new Date(Date.now() - 86400000);
@@ -50,6 +51,22 @@ export function reserveSubmission({ link, snapshot }: PublishedForm, submissionI
 }
 
 export const formService = {
+    async submit(token: string, version: number, submissionId: string, input: unknown) {
+        const current = await resolveForm(token);
+        const { link, snapshot, fields } = current;
+        if (version !== link.version.number) throw new CustomError(409, "Form changed. Reload and try again.");
+        const { values, errors } = validateSubmission(fields, input);
+        if (Object.keys(errors).length) return errors;
+
+        const { run, created } = await reserveSubmission(current, submissionId);
+        if (!created) return;
+        await queueRun({
+            executionJobId: run.id, userId: link.workflow.userId, versionId: link.versionId,
+            mode: "live", triggerBy: "form", triggerData: { nodeId: link.nodeId, fields: values },
+            workflow: { ...snapshot, id: link.workflowId }
+        });
+    },
+
     async definition(token: string) {
         const { link, form, fields } = await resolveForm(token);
         return { submissionId: crypto.randomUUID(), title: form.label, fields, thankYou: form.thankYou, version: link.version.number };
