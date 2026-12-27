@@ -1,4 +1,4 @@
-import { formService } from "../apps/backend/src/service/form.service";
+import { formService, reserveSubmission, resolveForm } from "../apps/backend/src/service/form.service";
 import assert from "node:assert/strict";
 import { prisma } from "@n8n/db";
 import { publishService } from "../apps/backend/src/service/publish.service";
@@ -40,7 +40,11 @@ try {
     const rotated = await publishService.rotate(id, user.id, live.id);
     assert.notEqual(rotated.token, live.token);
     await assert.rejects(formService.definition(live.token));
-    const definition = await formService.definition(rotated.token);
+    const { submissionId, ...definition } = await formService.definition(rotated.token);
+    const current = await resolveForm(rotated.token);
+    const attempts = await Promise.all([1, 2, 3].map(() => reserveSubmission(current, submissionId)));
+    assert.equal(attempts.filter(item => item.created).length, 1);
+    assert.equal(new Set(attempts.map(item => item.run.id)).size, 1);
     assert.deepEqual(JSON.parse(JSON.stringify(definition)), { title: "Contact", fields, version: 2 });
     await publishService.unpublish(id, user.id);
     await assert.rejects(formService.definition(rotated.token));
