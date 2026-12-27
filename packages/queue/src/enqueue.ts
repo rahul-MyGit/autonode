@@ -20,16 +20,21 @@ export async function enqueueWorkflow(workflow: SavedWorkflow, triggerBy: Workfl
         executionJobId: run.id, userId, mode, triggerBy, triggerData,
         workflow: { id, name, active, nodes, edges }
     };
+    await queueRun(job);
+    return { executionJobId: run.id, id, status: run.status };
+}
+
+export async function queueRun(job: WorkflowExecutionData) {
+    const id = job.executionJobId;
     try {
         await workflowQueue.add("execute-workflow", job, {
-            jobId: run.id, removeOnComplete: 1000, removeOnFail: 500
+            jobId: id, removeOnComplete: 1000, removeOnFail: 500
         });
     } catch (error) {
         await prisma.workflowExecution.update({
-            where: { id: run.id },
+            where: { id },
             data: { status: "FAILED", error: "Queue unavailable", finishedAt: new Date() }
         });
         throw error;
     }
-    return { executionJobId: run.id, id, status: run.status };
 }

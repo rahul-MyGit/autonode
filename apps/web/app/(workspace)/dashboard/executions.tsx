@@ -4,6 +4,7 @@ import { useEvents } from "../../events";
 
 type Run = {
     id: string; workflowId: number; workflowName: string; status: string;
+    version?: { number: number };
     duration?: number; triggeredBy: string; startedAt: string; error?: string; nodeResults: unknown[];
 };
 type Page = { runs: Run[]; total: number };
@@ -67,7 +68,7 @@ export function Executions() {
             {runs.map(run => <div key={run.id}>
                 <button className="row run" onClick={() => setOpen(open === run.id ? "" : run.id)}>
                     <span className={run.status === "FAILED" ? "danger" : "badge"}>{run.status}</span>
-                    {run.triggeredBy === "form" ? "Form preview" : run.triggeredBy} · {run.duration ?? "—"} ms
+                    {run.version ? "Public form v" + run.version.number : run.triggeredBy === "form" ? "Form preview" : run.triggeredBy} · {run.duration ?? "—"} ms
                     <time>{new Date(run.startedAt).toLocaleString()}</time>
                 </button>
                 {open === run.id && <Details run={run} />}

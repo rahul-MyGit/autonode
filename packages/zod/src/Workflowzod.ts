@@ -9,6 +9,7 @@ export const PositionSchema = z.object({
 export const NodeDataSchema = z.object({
     label: z.string(),
     fields: formFields.optional(),
+    thankYou: z.string().trim().max(300).optional(),
     actionType: z.string().optional(),
     application: z.string().optional(),
     credentialId: z.string().optional(),

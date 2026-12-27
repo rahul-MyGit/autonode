@@ -45,6 +45,41 @@ model Workflow {
   userId     Int
   user       User                @relation(fields: [userId], references: [id])
   executions WorkflowExecution[]
+  versions   WorkflowVersion[]
+  links      PublicLink[]
+}
+
+model WorkflowVersion {
+  id         Int      @id @default(autoincrement())
+  workflowId Int
+  number     Int
+  snapshot   Json
+  createdAt  DateTime @default(now())
+
+  workflow   Workflow            @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  executions WorkflowExecution[]
+
+  links PublicLink[]
+
+  @@unique([workflowId, number])
+  @@unique([workflowId, id])
+}
+
+model PublicLink {
+  id         Int       @id @default(autoincrement())
+  token      String    @unique @default(uuid())
+  workflowId Int
+  nodeId     String
+  versionId  Int
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  workflow Workflow        @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  version  WorkflowVersion @relation(fields: [workflowId, versionId], references: [workflowId, id], onDelete: Cascade)
+
+  executions WorkflowExecution[]
+
+  @@index([workflowId, nodeId])
 }
 
 enum ExecutionStatus {
@@ -58,6 +93,11 @@ enum ExecutionStatus {
 model WorkflowExecution {
   id           String          @id @default(cuid())
   workflowId   Int
+  versionId    Int?
+  version      WorkflowVersion? @relation(fields: [versionId], references: [id])
+  linkId       Int?
+  link         PublicLink? @relation(fields: [linkId], references: [id])
+  submissionId String? @db.Uuid
   workflowName String
   userId       Int
   status       ExecutionStatus
@@ -72,6 +112,7 @@ model WorkflowExecution {
   workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([linkId, submissionId])
   @@index([userId])
   @@index([workflowId])
   @@index([status])

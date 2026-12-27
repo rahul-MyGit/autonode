@@ -1,13 +1,19 @@
 export const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3003";
 
+export class ApiError extends Error {
+    constructor(public status: number, message: string, public fields?: Record<string, string>) {
+        super(message);
+    }
+}
+
 export async function api<T>(path: string, method = "GET", data?: unknown): Promise<T> {
     const response = await fetch(base + "/api/v1" + path, {
-        credentials: "include", method,
+        credentials: path.startsWith("/f/") ? "omit" : "include", method,
         headers: data ? { "Content-Type": "application/json" } : {},
         body: JSON.stringify(data)
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.message || "Request failed");
+    if (!response.ok) throw new ApiError(response.status, result.message || "Request failed", result.data);
     return result.data;
 }
 

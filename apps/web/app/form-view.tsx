@@ -1,5 +1,6 @@
 "use client";
 
+import { ApiError } from "./api";
 import { useId, useState, type FormEvent } from "react";
 import { validateSubmission, type FormField, type FormValues } from "@n8n/zod/form";
 
@@ -41,7 +42,7 @@ export function FormView({ fields, submitLabel, onSubmit, onReset }: Props) {
         try {
             await onSubmit(result.values);
         } catch (error) {
-            setErrors({ _form: (error as Error).message });
+            setErrors(error instanceof ApiError && error.fields ? error.fields : { _form: (error as Error).message });
         } finally {
             setBusy(false);
         }

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ReactFlow, type ReactFlowInstance, type XYPosition, Background, Controls, MiniMap, addEdge, useNodesState, useEdgesState, type Edge } from "@xyflow/react";
 import type { FormValues } from "@n8n/zod/form";
 import { Play, Plus, Save } from "lucide-react";
+import { Publishing } from "./publishing";
 import { FormPreview } from "./form-preview";
 import { FormFields } from "./form-fields";
 import { Settings } from "./settings";
@@ -16,6 +17,13 @@ import { newStep, nodeTypes, type Step } from "./canvas";
 
 type Workflow = Summary & { nodes: Step[]; edges: Edge[] };
 
+function draft(name: string, active: boolean, nodes: Step[], edges: Edge[]) {
+    return {
+        name, active, nodes: nodes.map(({ id, position, type, data }) => ({ id, position, type, data })),
+        edges: edges.map(({ id, source, target }) => ({ id, source, target, animated: true }))
+    };
+}
+
 export function Editor({ workflowId }: { workflowId?: number }) {
     const [flow, setFlow] = useState<ReactFlowInstance<Step>>();
     const [id, setId] = useState(workflowId);
@@ -24,6 +32,7 @@ export function Editor({ workflowId }: { workflowId?: number }) {
     const [nodes, setNodes, onNodesChange] = useNodesState<Step>([]);
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
     const [selected, select] = useState("");
+    const [savedDraft, setSavedDraft] = useState("");
     const [busy, setBusy] = useState(true);
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
@@ -39,6 +48,7 @@ export function Editor({ workflowId }: { workflowId?: number }) {
             return;
         }
         api<Workflow>("/workflow/" + workflowId).then(workflow => {
+            setSavedDraft(JSON.stringify(draft(workflow.name, workflow.active, workflow.nodes, workflow.edges)));
             setName(workflow.name);
             setActive(workflow.active);
             setNodes(workflow.nodes);
@@ -75,14 +85,12 @@ export function Editor({ workflowId }: { workflowId?: number }) {
 
     function snapshot() {
         if (!name.trim() || !nodes.length) throw new Error("Add a name and a trigger");
-        return {
-            name, active, nodes: nodes.map(({ id, position, type, data }) => ({ id, position, type, data })),
-            edges: edges.map(({ id, source, target }) => ({ id, source, target, animated: true }))
-        };
+        return draft(name, active, nodes, edges);
     }
 
     async function createDraft(body: ReturnType<typeof snapshot>) {
         const saved = await api<Summary>("/workflow/save", "POST", body);
+        setSavedDraft(JSON.stringify(body));
         setId(saved.id);
         window.history.replaceState(null, "", "/workflow/" + saved.id);
         return saved;
@@ -105,6 +113,7 @@ export function Editor({ workflowId }: { workflowId?: number }) {
             const body = snapshot();
             if (run && !nodes.some(node => node.type === "manualtrigger")) throw new Error("Add a manual trigger to run now");
             const saved = id ? await api<Summary>("/workflow/" + id, "PUT", body) : await createDraft(body);
+            setSavedDraft(JSON.stringify(body));
             setNotice("Saved");
             if (run) {
                 setEvents([]);
@@ -147,6 +156,8 @@ export function Editor({ workflowId }: { workflowId?: number }) {
             <section className="inspector stack">
                 <Triggers add={add} />
                 <button onClick={() => add("action", "Echo")}><Plus size={16} />Add action</button>
+                <Publishing key={savedDraft} id={id} active={active} nodes={nodes}
+                    dirty={savedDraft !== JSON.stringify(draft(name, active, nodes, edges))} />
                 {current && <>
                     {current.type === "formtrigger" && <FormPreview key={"preview-" + current.id}
                         node={current} nodes={nodes} saved={!!id} events={events} runTest={runTest} />}

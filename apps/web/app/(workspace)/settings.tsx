@@ -1,19 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, base, type Credential } from "../api";
 import type { Step } from "./canvas";
-
-type Action = { name: string; provider?: string; fields: string[] };
-const actions: Record<string, Action> = {
-    EchoNodeType: { name: "Echo", fields: ["message"] },
-    TelegramNodeType: { name: "Telegram", provider: "Telegram", fields: ["chatId", "message", "parseMode"] },
-    WhatsAppNodeType: { name: "WhatsApp", provider: "WhatsApp", fields: ["to", "message"] },
-    GmailTrigger: { name: "Read Gmail", provider: "Gmail", fields: [] },
-    WebHookNodeType: { name: "Call webhook", fields: ["url", "method", "headers", "body"] },
-    ResendNodeType: { name: "Resend", provider: "Resend", fields: ["from", "to", "subject", "html", "text", "replyTo"] },
-    openAiNodeType: { name: "OpenAI", provider: "OpenAI", fields: ["model", "prompt"] },
-    openRouterNodeType: { name: "OpenRouter", provider: "OpenRouter", fields: ["model", "prompt"] },
-    geminiNodeType: { name: "Gemini", provider: "Gemini", fields: ["model", "prompt"] }
-};
+import { actions } from "@n8n/zod/actions";
 
 type Props = { node: Step; id?: number; update: (data: Step["data"]) => void };
 
@@ -43,6 +31,9 @@ export function Settings({ node, id, update }: Props) {
             {Object.entries(actions).map(([key, item]) => <option key={key} value={key}>{item.name}</option>)}
         </select></label>}
         <label>Label<input value={data.label} onChange={e => update({ ...data, label: e.target.value })} /></label>
+        {type === "formtrigger" && <label>Thank-you message<input maxLength={300}
+            value={data.thankYou || ""} placeholder="Thank you for your response."
+            onChange={e => update({ ...data, thankYou: e.target.value })} /></label>}
         {type === "scheduletrigger" && <>
             <label>Cron schedule (UTC)<input list="presets" placeholder="0 9 * * *" value={data.cronExpression || ""}
                 onChange={e => update({ ...data, cronExpression: e.target.value })} /></label>

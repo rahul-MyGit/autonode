@@ -19,6 +19,10 @@ function validateWorkflow(input: unknown) {
     return workflow;
 }
 
+function revokeLinks() {
+    return { updateMany: { where: { revokedAt: null }, data: { revokedAt: new Date() } } };
+}
+
 export class WorkflowService {
 
     async getAllUserWorkflows(userId: number) {
@@ -73,7 +77,7 @@ export class WorkflowService {
 
         const updatedWorkflow = await prisma.workflow.update({
             where: { id: workflowId, userId, deletedAt: null },
-            data: validatedWorkflow,
+            data: { ...validatedWorkflow, links: validatedWorkflow.active ? undefined : revokeLinks() },
         });
 
         await refreshSchedules(workflowId);
@@ -90,7 +94,7 @@ export class WorkflowService {
     async deleteWorkflowById(workflowId: number, userId: number) {
         const deletedWorkflow = await prisma.workflow.update({
             where: { id: workflowId, userId },
-            data: { deletedAt: new Date(), active: false },
+            data: { deletedAt: new Date(), active: false, links: revokeLinks() },
         });
         await refreshSchedules(workflowId);
         return {

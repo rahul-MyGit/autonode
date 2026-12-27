@@ -43,7 +43,9 @@ services:
     command: ["../../node_modules/.bin/prisma", "migrate", "deploy"]
   backend:
     build: *api
-    environment: *runtime
+    environment:
+      <<: *runtime
+      TRUST_PROXY: "1"
     depends_on: *start
   engine:
     build: { context: ., dockerfile: docker/app.Dockerfile, target: engine }
