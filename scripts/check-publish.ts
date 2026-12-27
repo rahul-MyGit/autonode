@@ -32,6 +32,15 @@ try {
     assert.equal((await publish()).number, 2);
     const live = await prisma.publicLink.findUniqueOrThrow({ where: { token: link.token } });
     assert.notEqual(live.versionId, link.versionId);
+    await assert.rejects(publishService.links(id, -1));
+    await assert.rejects(publishService.rotate(id, -1, live.id));
+    await assert.rejects(publishService.unpublish(id, -1));
+    assert.equal((await publishService.links(id, user.id)).changed, false);
+    const rotated = await publishService.rotate(id, user.id, live.id);
+    assert.notEqual(rotated.token, live.token);
+    await publishService.unpublish(id, user.id);
+    assert.deepEqual((await publishService.links(id, user.id)).links, []);
+    assert.equal((await publish()).number, 3);
     console.log("Publishing passed");
 } finally {
     await prisma.workflow.delete({ where: { id } });

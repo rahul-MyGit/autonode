@@ -1,8 +1,49 @@
+import { isDeepStrictEqual } from "node:util";
 import { CustomError } from "@n8n/auth";
 import { prisma } from "@n8n/db";
 import { publishedSnapshot } from "./snapshot";
 
 export const publishService = {
+    async links(workflowId: number, userId: number) {
+        const workflow = await prisma.workflow.findUniqueOrThrow({
+            where: { id: workflowId, userId, deletedAt: null },
+            include: { links: { where: { revokedAt: null }, include: { version: true } } }
+        });
+        const version = workflow.links[0]?.version;
+        if (!version || !workflow.active) return { links: [] };
+
+        let changed = true;
+        try {
+            const { snapshot } = publishedSnapshot(workflow);
+            changed = !isDeepStrictEqual(JSON.parse(JSON.stringify(snapshot)), version.snapshot);
+        } catch (error) {
+            // Incomplete drafts still need access to the live links.
+            if (!(error instanceof CustomError)) throw error;
+        }
+        const links = workflow.links.map(({ id, nodeId, token }) => ({ id, nodeId, token }));
+        return { links, number: version.number, changed };
+    },
+
+    rotate(workflowId: number, userId: number, id: number) {
+        return prisma.$transaction(async tx => {
+            const link = await tx.publicLink.update({
+                where: { id, workflowId, revokedAt: null, workflow: { userId, active: true, deletedAt: null } },
+                data: { revokedAt: new Date() }
+            });
+            return tx.publicLink.create({
+                data: { workflowId, nodeId: link.nodeId, versionId: link.versionId },
+                select: { token: true }
+            });
+        });
+    },
+
+    async unpublish(workflowId: number, userId: number) {
+        await prisma.workflow.update({
+            where: { id: workflowId, userId, deletedAt: null },
+            data: { links: { updateMany: { where: { revokedAt: null }, data: { revokedAt: new Date() } } } }
+        });
+    },
+
     publish(workflowId: number, userId: number) {
         return prisma.$transaction(async tx => {
             await tx.$queryRaw`SELECT id FROM "Workflow" WHERE id = ${workflowId} AND "userId" = ${userId} FOR UPDATE`;
