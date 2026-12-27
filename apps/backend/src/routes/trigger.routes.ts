@@ -7,7 +7,7 @@ import { z } from "zod";
 import { isProtected } from "../middleware/auth.middleware";
 
 const router = Router();
-const types = ["manualtrigger", "webhooktrigger", "scheduletrigger", "emailtrigger"] as const;
+const types = ["manualtrigger", "webhooktrigger", "scheduletrigger", "emailtrigger", "formtrigger"] as const;
 
 router.get("/trigger/all", isProtected, asyncHandler(async (req, res) => {
     const saved = await prisma.trigger.findMany({ where: { userId: req.user!.id } });

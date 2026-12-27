@@ -1,5 +1,5 @@
 import { publish } from "../services/eventPublisher";
-import type { WorkflowExecutionData } from "@n8n/zod";
+import { validateSubmission, type WorkflowExecutionData } from "@n8n/zod";
 import { ActionExecutor, type Output } from "../executors/ActionExecutor";
 import { executionOrder } from "./order";
 
@@ -8,11 +8,23 @@ export class Workflow {
     results: { nodeId: string; output?: Output; error?: string }[] = [];
 
     constructor(private job: WorkflowExecutionData) {
-        this.executor = new ActionExecutor(job.userId);
+        this.executor = new ActionExecutor(job.userId, job.mode);
+    }
+
+    private formInput() {
+        const { mode, triggerData, workflow } = this.job;
+        const node = workflow.nodes.find(item => item.id === triggerData?.nodeId);
+        if (mode !== "preview" || node?.type !== "formtrigger" || !node.data.fields) {
+            throw new Error("Invalid form preview");
+        }
+        const { values, errors } = validateSubmission(node.data.fields, triggerData?.fields);
+        if (Object.keys(errors).length) throw new Error("Invalid form submission");
+        return { nodeId: node.id, fields: values };
     }
 
     async executeInOrder() {
-        const { workflow, triggerBy, triggerData, executionJobId } = this.job;
+        const { workflow, triggerBy, executionJobId } = this.job;
+        const triggerData = triggerBy === "form" ? this.formInput() : this.job.triggerData;
         const { nodes, edges } = workflow;
         const order = executionOrder(nodes, edges);
         const byId = new Map(nodes.map(node => [node.id, node]));

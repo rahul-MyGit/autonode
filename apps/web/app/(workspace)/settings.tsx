@@ -80,6 +80,7 @@ export function Settings({ node, id, update }: Props) {
                     <button type="button" onClick={() => field(key, "{{previousNode.content}}")}>Use previous content</button>}
             </label>;
         })}
+        {action && <p>Use <code>{"{{previousNode.fields.email}}"}</code> for a form’s email field.</p>}
         {action && <p>Insert an output with <code>{"{{previousNode.message}}"}</code> or use a node ID.</p>}
         <small>Node ID</small><code>{node.id}</code>
         {error && <p role="alert">{error}</p>}

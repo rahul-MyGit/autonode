@@ -29,6 +29,18 @@ export const deleteWorkflowById = asyncHandler(async (req, res) => {
     res.json(new ApiResponse(200, "Workflow deleted", workflow));
 });
 
+export const previewForm = asyncHandler(async (req, res) => {
+    const { nodeId, fields, draft } = z.strictObject({
+        nodeId: z.string().min(1), fields: z.unknown(), draft: z.looseObject({}).optional()
+    }).parse(req.body);
+    const result = await workflowService.previewForm(id.parse(req.params.id), req.user!.id, nodeId, fields, draft);
+    if (result.errors) {
+        res.status(400).json(new ApiResponse(400, "Invalid form submission", result.errors));
+        return;
+    }
+    res.status(202).json(new ApiResponse(202, "Preview queued", result.run));
+});
+
 export const executeWorkflow = asyncHandler(async (req, res) => {
     const execution = await workflowService.executeWorkflow(id.parse(req.params.id), req.user!.id);
     res.status(202).json(new ApiResponse(202, "Workflow queued", execution));
