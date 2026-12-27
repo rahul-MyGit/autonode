@@ -2,7 +2,7 @@ import { PrismaClient } from "./generated/prisma/client.js";
 import { PrismaPg } from "@prisma/adapter-pg";
 import CONFIG from "@n8n/config";
 
-export type { User } from "./generated/prisma/client.js";
+export type { User, Prisma } from "./generated/prisma/client.js";
 
 const adapter = new PrismaPg({
   connectionString: CONFIG.DATABASE_URL,

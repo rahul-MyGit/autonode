@@ -1,6 +1,14 @@
 import { CustomError } from "@n8n/auth";
-import { prisma } from "@n8n/db";
+import { prisma, type Prisma } from "@n8n/db";
 import { workflowSchema } from "@n8n/zod";
+
+export async function checkRunQuota(tx: Prisma.TransactionClient, userId: number) {
+    const since = new Date(Date.now() - 86400000);
+    const runs = await tx.workflowExecution.count({
+        where: { userId, versionId: { not: null }, startedAt: { gte: since } }
+    });
+    if (runs >= 1000) throw new CustomError(429, "This form has reached its daily limit");
+}
 
 async function resolveForm(token: string) {
     const link = await prisma.publicLink.findFirst({
