@@ -22,6 +22,7 @@ export const executionService = {
         const [runs, total] = await prisma.$transaction([
             prisma.workflowExecution.findMany({
                 ...options, orderBy: [{ startedAt: "desc" }, { id: "desc" }],
+                include: { version: { select: { number: true } } },
                 omit: { nodeResults: true, metadata: true }
             }),
             prisma.workflowExecution.count({ where: options.where })

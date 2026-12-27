@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, base, type Credential } from "../api";
 import type { Step } from "./canvas";
-import { actions } from "@n8n/zod";
+import { actions } from "@n8n/zod/actions";
 
 type Props = { node: Step; id?: number; update: (data: Step["data"]) => void };
 
@@ -31,6 +31,9 @@ export function Settings({ node, id, update }: Props) {
             {Object.entries(actions).map(([key, item]) => <option key={key} value={key}>{item.name}</option>)}
         </select></label>}
         <label>Label<input value={data.label} onChange={e => update({ ...data, label: e.target.value })} /></label>
+        {type === "formtrigger" && <label>Thank-you message<input maxLength={300}
+            value={data.thankYou || ""} placeholder="Thank you for your response."
+            onChange={e => update({ ...data, thankYou: e.target.value })} /></label>}
         {type === "scheduletrigger" && <>
             <label>Cron schedule (UTC)<input list="presets" placeholder="0 9 * * *" value={data.cronExpression || ""}
                 onChange={e => update({ ...data, cronExpression: e.target.value })} /></label>

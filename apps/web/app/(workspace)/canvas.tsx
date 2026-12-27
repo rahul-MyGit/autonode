@@ -4,6 +4,7 @@ import { Bolt, Boxes, ListTodo } from "lucide-react";
 
 export type Step = Node<{
     fields?: FormField[];
+    thankYou?: string;
     label: string; actionType?: string; credentialId?: string;
     parameters?: Record<string, string>; cronExpression?: string;
 }>;
