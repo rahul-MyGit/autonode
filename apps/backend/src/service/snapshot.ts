@@ -1,6 +1,22 @@
 import { CustomError } from "@n8n/auth";
 import { actions, executionOrder, workflowSchema, type NodeData } from "@n8n/zod";
 
+function validMapping(path: string, ancestors: NodeData[]) {
+    const [id, property, ...rest] = path.split(".");
+    const source = id === "previousNode" ? ancestors[0] : ancestors.find(item => item.id === id);
+    if (!source || !property) return false;
+    if (property === "fields") {
+        return source.type === "formtrigger" && rest.length === 1 && source.data.fields?.some(f => f.key === rest[0]);
+    }
+    if (source.type === "formtrigger") {
+        return !rest.length && ["timestamp", "executionJobId", "triggeredBy", "nodeId"].includes(property);
+    }
+    if (source.data.actionType === "EchoNodeType") {
+        return !rest.length && ["label", "message", "echoedAt"].includes(property);
+    }
+    return true;
+}
+
 function validateAction(node: NodeData, ancestors: NodeData[]) {
     const { actionType = "", parameters = {} } = node.data;
     const action = actions[actionType];
@@ -29,9 +45,7 @@ function validateAction(node: NodeData, ancestors: NodeData[]) {
             throw new CustomError(400, "Incomplete mapping");
         }
         for (const match of value.matchAll(/{{([^{}]+)}}/g)) {
-            const [id, property, field, extra] = match[1]!.trim().split(".");
-            const source = id === "previousNode" ? ancestors[0] : ancestors.find(item => item.id === id);
-            if (!source || !property || (source.type === "formtrigger" && !["fields", "timestamp", "executionJobId", "triggeredBy", "nodeId"].includes(property)) || (property === "fields" && (extra || !source.data.fields?.some(f => f.key === field)))) {
+            if (!validMapping(match[1]!.trim(), ancestors)) {
                 throw new CustomError(400, "Invalid mapping " + match[0]);
             }
         }

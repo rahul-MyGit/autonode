@@ -1,3 +1,4 @@
+import { workflowService } from "../apps/backend/src/service/workflow.service";
 import { schedules, workflowQueue } from "@n8n/queue";
 import { formService, reserveSubmission, resolveForm } from "../apps/backend/src/service/form.service";
 import assert from "node:assert/strict";
@@ -25,7 +26,8 @@ try {
 
     const broken = { ...echo.data, parameters: { message: "{{form.fields.missing}}" } };
     const foreign = { ...echo.data, actionType: "TelegramNodeType", credentialId: "missing", parameters: { chatId: "1", message: "Hi" } };
-    for (const data of [broken, foreign]) {
+    const nested = { ...echo.data, parameters: { message: "{{form.fields.email.}}" } };
+    for (const data of [broken, nested, foreign]) {
         await prisma.workflow.update({ where: { id }, data: { nodes: [form, { ...echo, data }] } });
         await assert.rejects(publish());
     }
@@ -72,6 +74,33 @@ try {
     await assert.rejects(formService.definition(rotated.token));
     assert.deepEqual((await publishService.links(id, user.id)).links, []);
     assert.equal((await publish()).number, 3);
+    const latest = await prisma.publicLink.findFirstOrThrow({ where: { workflowId: id, revokedAt: null } });
+    await assert.rejects(prisma.workflowVersion.update({
+        where: { id: latest.versionId }, data: { snapshot: {} }
+    }), /immutable/);
+
+    const sample = {
+        workflowId: id, userId: user.id, workflowName: "Contact", triggeredBy: "form",
+        status: "COMPLETED" as const, versionId: latest.versionId, nodeResults: []
+    };
+    await prisma.workflowExecution.createMany({ data: Array.from({ length: 1000 }, () => sample) });
+    const quota = await fetch("http://127.0.0.1:" + process.env.PORT + "/api/v1/f/" + latest.token, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ version: 3, submissionId: crypto.randomUUID(), fields: { email: "quota@example.com" } })
+    });
+    assert.equal(quota.status, 429);
+    assert.match((await quota.json()).message, /daily limit/);
+
+    const draft = { name: "Contact", nodes: [form, echo], edges: [edge] };
+    await workflowService.updateWorkflowById(id, user.id, { ...draft, active: false });
+    await assert.rejects(formService.definition(latest.token));
+    await workflowService.updateWorkflowById(id, user.id, { ...draft, active: true });
+    await assert.rejects(formService.definition(latest.token));
+    await publish();
+    const restored = await prisma.publicLink.findFirstOrThrow({ where: { workflowId: id, revokedAt: null } });
+    await workflowService.deleteWorkflowById(id, user.id);
+    await assert.rejects(formService.definition(restored.token));
+    assert.equal(await prisma.workflowVersion.count({ where: { workflowId: id } }), 4);
     console.log("Publishing passed");
 } finally {
     await prisma.workflow.delete({ where: { id } });

@@ -6,13 +6,13 @@ set -euo pipefail
 export PORT="${PORT:-3003}"
 export WEB_URL="${WEB_URL:-http://localhost:${WEB_PORT:-3001}}"
 
-bun apps/backend/src/index.ts & api=$!
+TRUST_PROXY=1 bun apps/backend/src/index.ts & api=$!
 bun apps/engine/src/index.ts & engine=$!
 node node_modules/next/dist/bin/next start apps/web -p "${WEB_PORT:-3001}" & web=$!
 trap 'kill "$api" "$engine" "$web" 2>/dev/null || true' EXIT
 
 curl -fsS --retry 15 --retry-connrefused --retry-delay 1 "http://localhost:$PORT/health"
 curl -fsS --retry 15 --retry-connrefused --retry-delay 1 "$WEB_URL" >/dev/null
-for check in accounts run triggers events actions preview publish browser forms limits; do
+for check in accounts run triggers events actions preview publish browser forms public limits; do
   bun "scripts/check-$check.ts"
 done
