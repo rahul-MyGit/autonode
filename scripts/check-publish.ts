@@ -1,3 +1,4 @@
+import { formService } from "../apps/backend/src/service/form.service";
 import assert from "node:assert/strict";
 import { prisma } from "@n8n/db";
 import { publishService } from "../apps/backend/src/service/publish.service";
@@ -38,7 +39,11 @@ try {
     assert.equal((await publishService.links(id, user.id)).changed, false);
     const rotated = await publishService.rotate(id, user.id, live.id);
     assert.notEqual(rotated.token, live.token);
+    await assert.rejects(formService.definition(live.token));
+    const definition = await formService.definition(rotated.token);
+    assert.deepEqual(JSON.parse(JSON.stringify(definition)), { title: "Contact", fields, version: 2 });
     await publishService.unpublish(id, user.id);
+    await assert.rejects(formService.definition(rotated.token));
     assert.deepEqual((await publishService.links(id, user.id)).links, []);
     assert.equal((await publish()).number, 3);
     console.log("Publishing passed");
