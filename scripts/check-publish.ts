@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import { prisma } from "@n8n/db";
+import { publishService } from "../apps/backend/src/service/publish.service";
+
+const user = await prisma.user.create({ data: { email: crypto.randomUUID() + "@example.test" } });
+const position = { x: 0, y: 0 };
+const fields = [{ id: "1", key: "email", type: "email", label: "Email", required: true }];
+const form = { id: "form", type: "formtrigger", position, data: { label: "Contact", fields, metadata: { secret: true } } };
+const echo = { id: "echo", type: "action", position, data: {
+    label: "Echo", actionType: "EchoNodeType", parameters: { message: "{{previousNode.fields.email}}" }
+} };
+const edge = { id: "edge", source: "form", target: "echo", animated: true };
+const { id } = await prisma.workflow.create({ data: {
+    name: "Contact", active: true, userId: user.id, nodes: [form, echo], edges: [edge], tags: []
+} });
+const publish = () => publishService.publish(id, user.id);
+
+try {
+    await assert.rejects(publishService.publish(id, -1));
+    assert.equal((await publish()).number, 1);
+    const link = await prisma.publicLink.findFirstOrThrow({ where: { workflowId: id }, include: { version: true } });
+    assert(!JSON.stringify(link.version.snapshot).includes("secret"));
+
+    const broken = { ...echo.data, parameters: { message: "{{form.fields.missing}}" } };
+    const foreign = { ...echo.data, actionType: "TelegramNodeType", credentialId: "missing", parameters: { chatId: "1", message: "Hi" } };
+    for (const data of [broken, foreign]) {
+        await prisma.workflow.update({ where: { id }, data: { nodes: [form, { ...echo, data }] } });
+        await assert.rejects(publish());
+    }
+    assert.equal(await prisma.workflowVersion.count({ where: { workflowId: id } }), 1);
+    await prisma.workflow.update({ where: { id }, data: { nodes: [form, echo] } });
+    assert.equal((await publish()).number, 2);
+    const live = await prisma.publicLink.findUniqueOrThrow({ where: { token: link.token } });
+    assert.notEqual(live.versionId, link.versionId);
+    console.log("Publishing passed");
+} finally {
+    await prisma.workflow.delete({ where: { id } });
+    await prisma.user.delete({ where: { id: user.id } });
+    await prisma.$disconnect();
+}
