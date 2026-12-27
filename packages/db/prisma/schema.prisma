@@ -45,6 +45,20 @@ model Workflow {
   userId     Int
   user       User                @relation(fields: [userId], references: [id])
   executions WorkflowExecution[]
+  versions   WorkflowVersion[]
+}
+
+model WorkflowVersion {
+  id         Int      @id @default(autoincrement())
+  workflowId Int
+  number     Int
+  snapshot   Json
+  createdAt  DateTime @default(now())
+
+  workflow   Workflow            @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  executions WorkflowExecution[]
+
+  @@unique([workflowId, number])
 }
 
 enum ExecutionStatus {
@@ -58,6 +72,8 @@ enum ExecutionStatus {
 model WorkflowExecution {
   id           String          @id @default(cuid())
   workflowId   Int
+  versionId    Int?
+  version      WorkflowVersion? @relation(fields: [versionId], references: [id])
   workflowName String
   userId       Int
   status       ExecutionStatus
