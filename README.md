@@ -1,12 +1,12 @@
 # Autonode
 
-Autonode is a self-hosted workflow automation app. Connect triggers and actions in a visual editor, then watch each step run in real time.
+Build and run workflows on your own server. Start with a public form, webhook, schedule or Gmail trigger, then connect actions in the visual editor.
 
-## Quick start
+![A published support workflow connecting the Get help form to an Echo action](docs/images/form-editor.png)
 
-1. Copy [`.env.example`](.env.example) to `.env`.
-2. Run `openssl rand -hex 32` four times. Use one value for each of the first four settings. Back up `CREDENTIAL_KEY` so you can recover saved credentials.
-3. Start the app with Docker Compose.
+## Run locally
+
+Copy [`.env.example`](.env.example) to `.env`. Run `openssl rand -hex 32` four times and use a different value for each of the first four settings. Back up `CREDENTIAL_KEY` to keep saved credentials readable.
 
 ```sh
 docker compose up --build -d
@@ -14,16 +14,10 @@ docker compose up --build -d
 
 Open [localhost:8080](http://localhost:8080) and create an account.
 
-**Try it without API keys.** Select **New workflow**, add an **Echo** action with the message `hello`, then click **Run**. Open **Execution history** to see the result.
+## Try a form without API keys
 
-## Architecture
+1. Choose **New workflow → Add form → Add action**.
+2. Set the Echo message to `Hello {{previousNode.fields.email}}`.
+3. Select the form, click **Preview form**, enter an email and click **Run test**.
 
-The Express API queues work in Redis using BullMQ. A background worker runs each step and saves the results in PostgreSQL. WebSockets send live updates to the editor.
-
-| API request | Workflow execution |
-| :---: | :---: |
-| <a href="docs/images/api-request.png"><img src="docs/images/api-request.png" width="270" alt="An HTTP request passes through middleware, routes and a controller to a service that uses Prisma for PostgreSQL and BullMQ for jobs."></a> | <a href="docs/images/workflow-execution.png"><img src="docs/images/workflow-execution.png" width="392" alt="A worker validates the graph, orders and runs nodes, and saves outputs. Invalid graphs and action errors fail the run."></a> |
-
-## Guides
-
-[Triggers and integrations](docs/workflows.md) · [Development and testing](docs/development.md) · [Monitoring and deployment](docs/operations.md)
+[Publish and share a form](docs/workflows.md) · [Architecture and development](docs/development.md) · [Deployment and monitoring](docs/operations.md)

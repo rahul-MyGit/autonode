@@ -2,6 +2,26 @@
 
 Run `docker compose ps` to check the services. The migration container exits after applying migrations. Use `docker compose down` to stop the stack and keep its data volumes.
 
+## Public forms
+
+Use a reachable HTTPS address for visitors. A link copied from `localhost` works only on the same machine. Open the editor through your public hostname before copying the link.
+
+The Compose migration service applies the version, link and submission migrations before the API and worker start. For native deployments, run `prisma migrate deploy` from `packages/db` before restarting both services.
+
+| Limit | Response |
+| --- | --- |
+| JSON body over 64 KiB | `413` |
+| More than 30 submissions per client or 120 per link in one minute | `429` |
+| 1,000 public runs per owner in the past 24 hours | `429` |
+| Form changed since it was opened | `409` — reload the form |
+| Unknown or revoked link | `404` |
+
+The [rate limiter](../apps/backend/src/middleware/form.middleware.ts) counts attempts in Redis. The [owner quota](../apps/backend/src/service/form.service.ts) counts runs in PostgreSQL. When retrying a submission, reuse its submission ID to avoid a second run.
+
+Anyone with a live form or webhook URL can trigger actions. Keep webhook URLs private. Review who can access logs, backups and execution history, since submissions can contain personal data.
+
+The supplied Nginx configuration skips form paths in access logs and overwrites `X-Forwarded-For`. Compose sets `TRUST_PROXY=1` for this single proxy. Keep the API behind it and exclude form URLs from any additional proxy logs.
+
 ## Monitoring with Grafana, Prometheus, Loki and Jaeger
 
 Set `GRAFANA_PASSWORD` and start the monitoring stack.
