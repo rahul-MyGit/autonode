@@ -28,12 +28,31 @@ bash scripts/check.sh
 bash scripts/integration.sh
 ```
 
-The first script runs engine tests, type checks, web lint and the production build. The second starts the app and checks Chrome workflows, triggers, queues, WebSockets and account isolation. Provider calls use mocks. Live delivery and Google consent require sandbox accounts.
+The first script runs schema and engine tests, type checks, web lint and a production build. The second starts the app and tests triggers, queues, WebSockets and account isolation. Chrome covers private previews and signed-out submissions, including duplicate clicks and revoked links.
+
+Provider calls use mocks. Live delivery and Google consent require sandbox accounts.
 
 ## How a run works
 
 Nginx serves the [Next.js editor](../apps/web) through the web container and routes `/api` and `/events` to the [Express backend](../apps/backend). The [execution engine](../apps/engine) runs workflows in the background.
 
-1. **Queue the run.** The API [creates a run](../packages/queue/src/enqueue.ts) in PostgreSQL with status `QUEUED`, then submits a snapshot of the workflow to BullMQ in Redis. The browser receives `202 Accepted` and a run ID.
-2. **Execute the graph.** The [worker](../apps/engine/src/workers/workflow.ts) marks the run `RUNNING`, rejects cycles and broken connections, and runs reachable nodes in dependency order. A failed action stops downstream steps.
-3. **Report progress.** Redis Pub/Sub carries status updates to the [WebSocket server](../apps/backend/src/service/events.ts), which forwards them to the workflow owner. PostgreSQL stores the node results, duration and final status, either `COMPLETED` or `FAILED`.
+### From draft to public run
+
+![Publishing saves a snapshot. A valid submission reserves a run, queues the snapshot and sends results to the owner’s history.](images/publishing.png)
+
+[Editable diagram (.excalidraw)](images/publishing.excalidraw) · [Publishing service](../apps/backend/src/service/publish.service.ts) · [Submission service](../apps/backend/src/service/form.service.ts)
+
+| Request | What happens |
+| --- | --- |
+| Owner publishes | A transaction creates an immutable workflow version and updates the form links. Credentials stay in the credential store. |
+| Visitor opens `/f/{token}` | `GET /api/v1/f/{token}` returns the form definition, version number and a submission ID. |
+| Visitor submits | `POST /api/v1/f/{token}` accepts `version`, `submissionId` and `fields`. The API validates the published fields and reserves one run per link and submission ID. |
+| API accepts the job | BullMQ queues the published snapshot in Redis. The visitor receives `202 Accepted` without a run ID or results. |
+
+The [worker](../apps/engine/src/workers/workflow.ts) runs the selected trigger’s reachable nodes in dependency order. PostgreSQL stores each step’s output and the final status. Redis Pub/Sub carries progress to the [WebSocket server](../apps/backend/src/service/events.ts), which sends updates to the owner.
+
+### API and worker details
+
+| API request | Workflow execution |
+| :---: | :---: |
+| <a href="images/api-request.png"><img src="images/api-request.png" width="270" alt="An HTTP request passes through middleware, routes and a controller to a service that uses Prisma for PostgreSQL and BullMQ for jobs."></a> | <a href="images/workflow-execution.png"><img src="images/workflow-execution.png" width="392" alt="A worker validates the graph, orders and runs nodes, and saves outputs. Invalid graphs and action errors fail the run."></a> |
