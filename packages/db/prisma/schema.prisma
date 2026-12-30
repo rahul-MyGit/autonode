@@ -70,12 +70,14 @@ model PublicLink {
   token      String    @unique @default(uuid())
   workflowId Int
   nodeId     String
-  versionId  Int
+  versionId  Int?
+  expiresAt  DateTime?
+  draft      Json?
   revokedAt  DateTime?
   createdAt  DateTime  @default(now())
 
   workflow Workflow        @relation(fields: [workflowId], references: [id], onDelete: Cascade)
-  version  WorkflowVersion @relation(fields: [workflowId, versionId], references: [workflowId, id], onDelete: Cascade)
+  version  WorkflowVersion? @relation(fields: [workflowId, versionId], references: [workflowId, id], onDelete: Cascade)
 
   executions WorkflowExecution[]
 

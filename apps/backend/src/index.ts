@@ -10,6 +10,7 @@ import  CONFIG from "@n8n/config";
 const app = express();
 app.use(cors({ origin: CONFIG.WEB_URL, credentials: true }));
 if (process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
+app.use("/api/v1/hooks", express.raw({ type: () => true, limit: "64kb", inflate: false }));
 app.use("/api/v1/f", express.json({ limit: "64kb" }));
 app.use(express.json());
 

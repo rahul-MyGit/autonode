@@ -4,11 +4,22 @@ import { useEvents } from "../../events";
 
 type Run = {
     id: string; workflowId: number; workflowName: string; status: string;
+    linkId?: number;
     version?: { number: number };
     duration?: number; triggeredBy: string; startedAt: string; error?: string; nodeResults: unknown[];
 };
 type Page = { runs: Run[]; total: number };
 const path = "/workflow/executions/";
+
+function source(run: Run) {
+    if (run.version) {
+        const label = run.triggeredBy === "webhook" ? "Webhook" : "Public form";
+        return label + " v" + run.version.number;
+    }
+    if (run.triggeredBy === "form") return "Form preview";
+    if (run.triggeredBy === "webhook" && run.linkId) return "Webhook test";
+    return run.triggeredBy;
+}
 
 function Details({ run }: { run: Run }) {
     const [details, setDetails] = useState<Run>();
@@ -68,7 +79,7 @@ export function Executions() {
             {runs.map(run => <div key={run.id}>
                 <button className="row run" onClick={() => setOpen(open === run.id ? "" : run.id)}>
                     <span className={run.status === "FAILED" ? "danger" : "badge"}>{run.status}</span>
-                    {run.version ? "Public form v" + run.version.number : run.triggeredBy === "form" ? "Form preview" : run.triggeredBy} · {run.duration ?? "—"} ms
+                    {source(run)} · {run.duration ?? "—"} ms
                     <time>{new Date(run.startedAt).toLocaleString()}</time>
                 </button>
                 {open === run.id && <Details run={run} />}

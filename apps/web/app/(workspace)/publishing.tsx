@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
+import type { Webhook } from "@n8n/zod/webhook";
+import { HookLink } from "./webhook-settings";
 import { api } from "../api";
 import type { Step } from "./canvas";
 
 type Publication = {
     number?: number;
     changed?: boolean;
-    links: { id: number; nodeId: string; token: string }[];
+    links: { id: number; nodeId: string; token: string; webhook?: Webhook }[];
 };
 
 type Props = {
@@ -21,7 +23,7 @@ export function Publishing({ id, nodes, active, dirty }: Props) {
     const [error, setError] = useState("");
     const [copied, setCopied] = useState("");
     const path = "/publish/" + id;
-    const forms = nodes.filter(node => node.type === "formtrigger");
+    const triggers = nodes.filter(node => node.type === "formtrigger" || node.data.webhook);
 
     useEffect(() => {
         if (!id) return;
@@ -57,26 +59,28 @@ export function Publishing({ id, nodes, active, dirty }: Props) {
         }
     }
 
-    if (!forms.length && !live?.number) return null;
-    const ready = id && active && !dirty && forms.length;
+    if (!triggers.length && !live?.number) return null;
+    const ready = id && active && !dirty && triggers.length;
     return <section className="publishing stack" aria-label="Publishing">
         <div className="row">
             <strong>{live?.number ? "Live v" + live.number : "Draft"}</strong>
             {(dirty || live?.changed) && <small>{dirty ? "Unsaved changes" : "Draft changes"}</small>}
         </div>
-        {forms.length > 0 && <>
+        {triggers.length > 0 && <>
             {!ready && <p>Turn on Active and save before publishing.</p>}
             <button disabled={!ready || busy || !live} onClick={() => change("POST")}>
-                {live?.number ? "Republish" : "Publish forms"}
+                {live?.number ? "Republish" : triggers.some(node => node.data.webhook) ? "Publish workflow" : "Publish forms"}
             </button>
         </>}
         {live?.links.map(link => {
             const url = window.location.origin + "/f/" + link.token;
-            const label = forms.find(form => form.id === link.nodeId)?.data.label || "Published form";
+            const label = triggers.find(trigger => trigger.id === link.nodeId)?.data.label || "Published link";
             return <div key={link.id}>
-                <label>{label}<input readOnly value={url} onFocus={e => e.target.select()} /></label>
+                {link.webhook
+                    ? <HookLink hook={link.webhook} token={link.token} label={label} />
+                    : <label>{label}<input readOnly value={url} onFocus={e => e.target.select()} /></label>}
                 <div className="row">
-                    <button onClick={() => copy(url)}>{copied === url ? "Copied" : "Copy URL"}</button>
+                    {!link.webhook && <button onClick={() => copy(url)}>{copied === url ? "Copied" : "Copy URL"}</button>}
                     <button disabled={busy} onClick={() => {
                         if (confirm("Replace this URL? The old link will stop working.")) void change("POST", "/rotate/" + link.id);
                     }}>Rotate link</button>

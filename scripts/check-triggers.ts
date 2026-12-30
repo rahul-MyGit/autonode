@@ -18,6 +18,7 @@ try {
     await refreshSchedules(workflow.id);
     await refreshSchedules(workflow.id);
     assert.equal((await schedules.getJobSchedulers()).filter(s => s.key === workflow.id + "-scheduletrigger").length, 1);
+    assert.equal((await fetch(url)).status, 202);
     assert.equal((await fetch(url, { method: "POST" })).status, 202);
     await Bun.sleep(3800);
     const runs = await prisma.workflowExecution.findMany({ where: { workflowId: workflow.id } });

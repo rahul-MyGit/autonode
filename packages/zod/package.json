@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./actions": "./src/actions.ts",
+    "./webhook": "./src/webhook.ts",
     "./form": "./src/form.ts"
   },
   "private": true,

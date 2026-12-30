@@ -1,3 +1,5 @@
+import { inspectTest, receiveWebhook } from "../controllers/webhook.controller";
+import { limitPublic } from "../middleware/public.middleware";
 import { Router } from "express";
 import { ApiResponse, asyncHandler, CustomError } from "@n8n/auth";
 import { prisma } from "@n8n/db";
@@ -26,7 +28,7 @@ const webhook = asyncHandler(async (req, res) => {
     const workflow = await prisma.workflow.findFirstOrThrow({ where: { id, active: true, deletedAt: null } });
     const { nodes } = workflowSchema.parse(workflow);
     const node = nodes.find(item => item.id === req.params.nodeId && item.type === "webhooktrigger");
-    if (!node || (node.data.parameters?.method && node.data.parameters.method !== req.method)) {
+    if (!node || node.data.webhook || (node.data.parameters?.method && node.data.parameters.method !== req.method)) {
         throw new CustomError(404, "Webhook not found");
     }
     const run = await enqueueWorkflow(workflow, "webhook", {
@@ -36,5 +38,7 @@ const webhook = asyncHandler(async (req, res) => {
     res.status(202).json(new ApiResponse(202, "Queued", run));
 });
 
+router.get("/hook-tests/:id", isProtected, inspectTest);
+router.all("/hooks/:token", limitPublic, receiveWebhook);
 router.route("/webhook/:workflowId/:nodeId").get(webhook).post(webhook);
 export default router;

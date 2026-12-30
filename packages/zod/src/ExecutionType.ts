@@ -6,6 +6,7 @@ export type NodeData = {
     position: { x: number; y: number };
     data: {
       label?: string;
+      webhook?: import("./webhook.js").Webhook;
       fields?: FormField[];
       triggerId?: string;
       triggerType?: string;
@@ -39,6 +40,8 @@ export type WorkflowDefinition = {
 type TriggerData = {
     nodeId?: string;
     fields?: FormValues;
+    body?: Record<string, unknown>;
+    query?: Record<string, unknown>;
     webhookPayload?: Record<string, unknown>;
     queryParams?: Record<string, unknown>;
     headers?: Record<string, unknown>;

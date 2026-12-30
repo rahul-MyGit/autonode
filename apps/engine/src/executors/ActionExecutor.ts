@@ -1,3 +1,4 @@
+import { responseSchema } from "@n8n/zod";
 import { inbox } from "../services/gmail";
 import { loadCredential } from "@n8n/db";
 import { callWebhook } from "../services/webhook";
@@ -45,6 +46,16 @@ export class ActionExecutor {
 
     async executeAction(node: NodeData, context: Output): Promise<Output> {
         const { actionType, parameters = {} } = node.data;
+        if (actionType === "RespondNodeType") {
+            const { fields } = responseSchema.parse(parameters);
+            const previous = context.previousNode as Output;
+            const result: Output = {};
+            for (const key of fields) {
+                const value = previous[key];
+                if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") result[key] = value;
+            }
+            return result;
+        }
         if (actionType === "EchoNodeType") {
             return {
                 label: parameters.label || "Echo",

@@ -24,3 +24,9 @@ export const unpublishWorkflow = asyncHandler(async (req, res) => {
     await publishService.unpublish(id.parse(req.params.id), req.user!.id);
     res.json(new ApiResponse(200, "Workflow unpublished", null));
 });
+
+export const createTestLink = asyncHandler(async (req, res) => {
+    const { nodeId } = z.object({ nodeId: z.string().min(1) }).parse(req.body);
+    const link = await publishService.testLink(id.parse(req.params.id), req.user!.id, nodeId);
+    res.status(201).json(new ApiResponse(201, "Test link created", link));
+});

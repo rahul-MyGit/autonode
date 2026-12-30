@@ -127,6 +127,7 @@ export function Editor({ workflowId }: { workflowId?: number }) {
         }
     }
 
+    const dirty = savedDraft !== JSON.stringify(draft(name, active, nodes, edges));
     return <div className="editor">
         <div className="toolbar row">
             <input aria-label="Workflow name" value={name} onChange={e => setName(e.target.value)} />
@@ -157,11 +158,11 @@ export function Editor({ workflowId }: { workflowId?: number }) {
                 <Triggers add={add} />
                 <button onClick={() => add("action", "Echo")}><Plus size={16} />Add action</button>
                 <Publishing key={savedDraft} id={id} active={active} nodes={nodes}
-                    dirty={savedDraft !== JSON.stringify(draft(name, active, nodes, edges))} />
+                    dirty={dirty} />
                 {current && <>
                     {current.type === "formtrigger" && <FormPreview key={"preview-" + current.id}
                         node={current} nodes={nodes} saved={!!id} events={events} runTest={runTest} />}
-                    <Settings key={current.id} node={current} id={id} update={update} />
+                    <Settings key={current.data.webhook ? current.id + savedDraft : current.id} node={current} id={id} dirty={dirty} update={update} />
                     {current.type === "formtrigger" && <FormFields key={"fields-" + current.id} nodes={nodes}
                         fields={current.data.fields || []} onChange={fields => update({ ...current.data, fields })} />}
                     <button className="danger" onClick={remove}>Remove node</button>

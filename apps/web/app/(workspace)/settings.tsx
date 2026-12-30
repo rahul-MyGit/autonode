@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
 import { api, base, type Credential } from "../api";
 import type { Step } from "./canvas";
+import { WebhookSettings } from "./webhook-settings";
 import { actions } from "@n8n/zod/actions";
 
-type Props = { node: Step; id?: number; update: (data: Step["data"]) => void };
+type Props = { node: Step; id?: number; dirty: boolean; update: (data: Step["data"]) => void };
 
-export function Settings({ node, id, update }: Props) {
+export function Settings({ node, id, dirty, update }: Props) {
     const { data, type } = node;
     const params = data.parameters || {};
     const action = type === "action" ? actions[data.actionType || ""] : undefined;
-    const provider = type === "emailtrigger" ? "Gmail" : action?.provider;
+    const provider = type === "emailtrigger" ? "Gmail"
+        : data.webhook && data.webhook.auth !== "public" ? "Webhook" : action?.provider;
     const [credentials, setCredentials] = useState<Credential[]>([]);
     const [error, setError] = useState("");
 
@@ -23,7 +25,9 @@ export function Settings({ node, id, update }: Props) {
 
     function choose(actionType: string) {
         const label = actions[actionType]!.name;
-        update({ actionType, label, parameters: {} });
+        const parameters: Record<string, string> = actionType === "RespondNodeType"
+            ? { status: "200", fields: "message", waitMs: "1500" } : {};
+        update({ actionType, label, parameters });
     }
 
     return <>
@@ -43,7 +47,9 @@ export function Settings({ node, id, update }: Props) {
                 <option value="0 9 * * 1-5">Weekdays at 09:00</option>
             </datalist>
         </>}
-        {type === "webhooktrigger" && <>
+        {type === "webhooktrigger" && data.webhook && <WebhookSettings id={id} nodeId={node.id}
+            dirty={dirty} hook={data.webhook} update={webhook => update({ ...data, webhook })} />}
+        {type === "webhooktrigger" && !data.webhook && <>
             <label>Method<select value={params.method || ""} onChange={e => field("method", e.target.value)}>
                 <option value="">GET and POST</option><option>GET</option><option>POST</option>
             </select></label>
@@ -58,9 +64,11 @@ export function Settings({ node, id, update }: Props) {
                 <option key={item.id} value={item.id}>{item.name}</option>)}
         </select></label>}
         {provider && <a target="_blank" rel="noreferrer" href="/dashboard?tab=credentials">Manage credentials ↗</a>}
+        {data.actionType === "RespondNodeType" && <p>Return selected fields from the preceding action.
+            Choose message, label, content, status or ok, separated by commas. Wait up to 3000 ms or use 0 for a receipt.</p>}
         {action?.fields.map(key => {
             const value = params[key] || "";
-            const choices = key === "method" ? ["POST", "GET", "PUT", "PATCH", "DELETE"] :
+            const choices = key === "status" ? ["200", "201"] : key === "method" ? ["POST", "GET", "PUT", "PATCH", "DELETE"] :
                 key === "parseMode" ? ["", "HTML", "Markdown", "MarkdownV2"] : null;
             return <label key={key}>{key}
                 {choices ? <select value={value || choices[0]} onChange={e => field(key, e.target.value)}>
@@ -71,6 +79,7 @@ export function Settings({ node, id, update }: Props) {
                     <button type="button" onClick={() => field(key, "{{previousNode.content}}")}>Use previous content</button>}
             </label>;
         })}
+        {action && <p>Use <code>{"{{previousNode.body.item}}"}</code> for a webhook body field.</p>}
         {action && <p>Use <code>{"{{previousNode.fields.email}}"}</code> for a form’s email field.</p>}
         {action && <p>Insert an output with <code>{"{{previousNode.message}}"}</code> or use a node ID.</p>}
         <small>Node ID</small><code>{node.id}</code>

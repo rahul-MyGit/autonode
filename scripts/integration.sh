@@ -13,6 +13,6 @@ trap 'kill "$api" "$engine" "$web" 2>/dev/null || true' EXIT
 
 curl -fsS --retry 15 --retry-connrefused --retry-delay 1 "http://localhost:$PORT/health"
 curl -fsS --retry 15 --retry-connrefused --retry-delay 1 "$WEB_URL" >/dev/null
-for check in accounts run triggers events actions preview publish browser forms public limits; do
+for check in accounts run triggers events actions preview publish browser forms public webhooks hook-editor limits; do
   bun "scripts/check-$check.ts"
 done

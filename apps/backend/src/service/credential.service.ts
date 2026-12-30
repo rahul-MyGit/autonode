@@ -4,7 +4,7 @@ import { z } from "zod";
 export const providers = {
     Telegram: ["botToken"], WhatsApp: ["accountSid", "authToken", "fromNumber"],
     OpenAI: ["apiKey"], OpenRouter: ["apiKey"], Gemini: ["apiKey"],
-    Resend: ["apiKey"], Gmail: []
+    Webhook: ["secret"], Resend: ["apiKey"], Gmail: []
 };
 
 const select = { id: true, name: true, application: true, updatedAt: true };
@@ -26,6 +26,7 @@ export const credentialService = {
     save(userId: number, body: unknown, id?: string) {
         const { name, application, data } = input.parse(body);
         for (const field of providers[application]) z.string().min(1).parse(data[field]);
+        if (application === "Webhook") z.string().min(16).max(256).parse(data.secret);
         if (application === "Gmail") z.string().min(1).parse(data.refreshToken);
 
         const values = { name, application, data: encrypt(data) };
