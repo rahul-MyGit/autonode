@@ -1,8 +1,10 @@
+import type { Webhook } from "@n8n/zod/webhook";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import type { FormField } from "@n8n/zod/form";
 import { Bolt, Boxes, ListTodo } from "lucide-react";
 
 export type Step = Node<{
+    webhook?: Webhook;
     fields?: FormField[];
     thankYou?: string;
     label: string; actionType?: string; credentialId?: string;
@@ -14,6 +16,9 @@ export function newStep(type: string, label: string, x: number, y: number): Step
     if (type === "action") {
         data.actionType = "EchoNodeType";
         data.parameters = { message: "Hello" };
+    }
+    if (type === "webhooktrigger") {
+        data.webhook = { method: "POST", auth: "public", strict: true, query: [], body: [] };
     }
     if (type === "formtrigger") {
         data.fields = [{ id: crypto.randomUUID(), label: "Email", type: "email", key: "email", required: true }];

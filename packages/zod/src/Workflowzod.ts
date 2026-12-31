@@ -1,3 +1,4 @@
+import { webhookSchema } from "./webhook.js";
 import { formFields } from "./form.js";
 import { z } from "zod";
 
@@ -8,6 +9,7 @@ export const PositionSchema = z.object({
 
 export const NodeDataSchema = z.object({
     label: z.string(),
+    webhook: webhookSchema.optional(),
     fields: formFields.optional(),
     thankYou: z.string().trim().max(300).optional(),
     actionType: z.string().optional(),

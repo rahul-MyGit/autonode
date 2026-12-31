@@ -1,5 +1,6 @@
 type Action = { name: string; provider?: string; fields: string[] };
 export const actions: Record<string, Action> = {
+    RespondNodeType: { name: "Respond to webhook", fields: ["status", "fields", "waitMs"] },
     EchoNodeType: { name: "Echo", fields: ["message"] },
     TelegramNodeType: { name: "Telegram", provider: "Telegram", fields: ["chatId", "message", "parseMode"] },
     WhatsAppNodeType: { name: "WhatsApp", provider: "WhatsApp", fields: ["to", "message"] },

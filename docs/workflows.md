@@ -49,6 +49,31 @@ The confirmation means the workflow was queued. Open **Execution history** and s
 
 Deactivating or deleting the workflow also revokes its links. Reactivating alone leaves them revoked. Publish again and share the new URLs.
 
+## Receive a webhook
+
+1. Choose **Add trigger → webhook** and select GET, POST, PUT, PATCH or DELETE.
+2. Add the query and JSON body fields you expect. GET only accepts query fields. With **Reject extra fields** off, the API strips undeclared keys.
+3. Connect Echo. For a string body field called `item`, use `{{previousNode.body.item}}`. Query fields use `{{previousNode.query.count}}`.
+4. Save the draft and click **Create test URL**. Run the copied curl command, then click **Inspect request**. Test links expire after 10 minutes and use sample results for external actions.
+5. Turn on **Active**, save, then **Publish workflow**. Copy the live URL. Draft edits stay private until you republish.
+
+### Authentication
+
+Public links work for anyone with the URL. For shared or signed calls, save a **Webhook** credential in the dashboard and select it on the trigger. Set `WEBHOOK_SECRET` in your terminal before running the copied sample.
+
+- **Shared header** checks `X-Webhook-Key`.
+- **Signed** checks `X-Webhook-Timestamp` (Unix seconds within five minutes) and `X-Webhook-Signature` (hex HMAC-SHA256). Sign the timestamp, uppercase method, exact path with query string, UUID from `Idempotency-Key` and raw body bytes, separated by single newlines. Include the last separator for an empty body.
+
+Only content type and user agent pass through as headers. Use sample data for tests. Execution history stores validated input.
+
+### Responses and retries
+
+Expect `202` with a receipt. Send the same UUID in `Idempotency-Key` when retrying a request on the same link. Signed requests require this header. Other requests get a generated ID if omitted.
+
+For a synchronous reply, add **Respond to webhook** after an action. Choose 200 or 201, select fields from the preceding output and set a wait of up to 3,000 ms. A timeout or duplicate returns the receipt without starting another run.
+
+Existing V1 GET and POST links keep their original behavior. Their `webhookPayload` and `queryParams` template names also work on new webhooks.
+
 ## Other triggers and integrations
 
 **Run** starts the manual trigger. Save and activate a workflow to enable its schedule, webhook or Gmail trigger.
@@ -57,7 +82,7 @@ Deactivating or deleting the workflow also revokes its links. Reactivating alone
 | --- | --- | --- |
 | Manual | Click **Run** | `{{previousNode.timestamp}}` |
 | Schedule | A UTC cron expression matches | `{{previousNode.timestamp}}` |
-| Webhook | A GET or POST reaches the saved URL | `{{previousNode.webhookPayload.body}}` for a JSON field named `body` |
+| Webhook | A request matches the published rules or a legacy GET/POST URL | `{{previousNode.webhookPayload.body}}` for a JSON field named `body` |
 | Gmail | The inbox poll finds new mail, once per minute | `{{previousNode.emailData.content}}` |
 
 Drag between node handles to create branches. Use `{{node-id.field}}` to reference a specific upstream node. Published workflows require one incoming connection per action and fixed destinations. For other workflows with multiple parents, `previousNode` uses the first matching incoming edge.

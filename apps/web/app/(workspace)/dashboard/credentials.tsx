@@ -54,6 +54,7 @@ export function Credentials() {
             <label>Provider<select value={provider} disabled={!!editing} onChange={e => setProvider(e.target.value)}>
                 {Object.keys(providers).map(name => <option key={name}>{name}</option>)}
             </select></label>
+            {provider === "Webhook" && <p>Use a random secret of 16 to 256 characters.</p>}
             {provider === "Gmail" ? <a className="primary" href={base + "/api/v1/auth/google"}>Connect Gmail</a> : <>
                 <label>Name<input name="name" defaultValue={editing?.name} required /></label>
                 {providers[provider]?.map(field => <label key={field}>{field}

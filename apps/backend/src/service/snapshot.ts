@@ -1,5 +1,5 @@
 import { CustomError } from "@n8n/auth";
-import { actions, executionOrder, workflowSchema, type NodeData } from "@n8n/zod";
+import { actions, responseSchema, executionOrder, workflowSchema, type NodeData } from "@n8n/zod";
 
 function validMapping(path: string, ancestors: NodeData[]) {
     const [id, property, ...rest] = path.split(".");
@@ -7,6 +7,15 @@ function validMapping(path: string, ancestors: NodeData[]) {
     if (!source || !property) return false;
     if (property === "fields") {
         return source.type === "formtrigger" && rest.length === 1 && source.data.fields?.some(f => f.key === rest[0]);
+    }
+    if (source.type === "webhooktrigger" && source.data.webhook) {
+        const hook = source.data.webhook;
+        if (["body", "webhookPayload", "query", "queryParams"].includes(property)) {
+            const fields = property.startsWith("query") ? hook.query : hook.body;
+            return !rest.length || (rest.length === 1 && fields.some(field => field.key === rest[0]));
+        }
+        if (property === "headers") return rest.length === 1 && ["contentType", "userAgent"].includes(rest[0]!);
+        return !rest.length && ["method", "timestamp", "executionJobId", "triggeredBy", "nodeId"].includes(property);
     }
     if (source.type === "formtrigger") {
         return !rest.length && ["timestamp", "executionJobId", "triggeredBy", "nodeId"].includes(property);
@@ -53,31 +62,52 @@ function validateAction(node: NodeData, ancestors: NodeData[]) {
     return action.provider;
 }
 
-export function publishedSnapshot(input: unknown) {
+export function publishedSnapshot(input: unknown, preview = false) {
     const { name, active, nodes, edges } = workflowSchema.parse(input);
-    if (!active || !name.trim()) throw new CustomError(400, "Save an active workflow first");
+    if ((!active && !preview) || !name.trim()) throw new CustomError(400, "Save an active workflow first");
     try {
         executionOrder(nodes, edges);
     } catch (error) {
         throw new CustomError(400, (error as Error).message);
     }
 
-    const forms = nodes.filter(node => node.type === "formtrigger");
-    if (!forms.length) throw new CustomError(400, "Add a form");
+    const triggers = nodes.filter(node => node.type === "formtrigger" || (node.type === "webhooktrigger" && node.data.webhook));
+    if (!triggers.length) throw new CustomError(400, "Add a form or webhook");
     const credentials: { id: string; application: string }[] = [];
     const parents = new Map(edges.map(edge => [edge.target, nodes.find(node => node.id === edge.source)!]));
     if (parents.size !== edges.length) throw new CustomError(400, "Connect one input per action");
 
+    const responders = new Set<string>();
     const steps = nodes.map(({ id, type, position, data }) => {
         const { label, credentialId, actionType, fields, thankYou, parameters, cronExpression } = data;
         if (!id || id === "previousNode" || !label.trim()) throw new CustomError(400, "Name each step");
         const ancestors: NodeData[] = [];
         for (let parent = parents.get(id); parent; parent = parents.get(parent.id)) ancestors.push(parent);
         if ((type === "action") !== !!ancestors.length) throw new CustomError(400, "Connect actions after triggers");
-        if (type === "formtrigger" && !edges.some(edge => edge.source === id)) throw new CustomError(400, "Connect the form to an action");
+        if (triggers.some(trigger => trigger.id === id) && !edges.some(edge => edge.source === id)) throw new CustomError(400, "Connect the trigger to an action");
+        if (type === "webhooktrigger" && data.webhook) {
+            const webhook = data.webhook;
+            if (webhook.auth !== "public") {
+                if (!credentialId) throw new CustomError(400, "Choose a webhook secret");
+                credentials.push({ id: credentialId, application: "Webhook" });
+            }
+            return { id, type, position, data: { label, webhook, credentialId } };
+        }
         if (type === "formtrigger") return { id, type, position, data: { label, fields, thankYou } };
         if (!["manualtrigger", "emailtrigger", "scheduletrigger", "webhooktrigger", "action"].includes(type)) {
             throw new CustomError(400, "Unknown step");
+        }
+
+        let triggerId: string | undefined;
+        if (actionType === "RespondNodeType") {
+            const root = ancestors.at(-1);
+            if (type !== "action" || root?.type !== "webhooktrigger" || !root.data.webhook ||
+                responders.has(root.id) || edges.some(edge => edge.source === id)) {
+                throw new CustomError(400, "Use one final response per webhook");
+            }
+            responseSchema.parse(parameters);
+            triggerId = root.id;
+            responders.add(root.id);
         }
 
         const application = type === "action" ? validateAction({ id, type, position, data }, ancestors)
@@ -87,9 +117,9 @@ export function publishedSnapshot(input: unknown) {
             credentials.push({ id: credentialId, application });
         }
         return { id, type, position, data: {
-            label, cronExpression, actionType, credentialId: application ? credentialId : undefined,
+            label, cronExpression, actionType, triggerId, credentialId: application ? credentialId : undefined,
             parameters: type === "action" ? parameters : undefined
         } };
     });
-    return { snapshot: { name, active, nodes: steps, edges }, forms, credentials };
+    return { snapshot: { name, active, nodes: steps, edges }, triggers, credentials };
 }
