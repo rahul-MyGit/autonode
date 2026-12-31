@@ -35,7 +35,7 @@ export function FormFields({ fields, nodes, onChange }: Props) {
     }
 
     function canChangeKey(key: string) {
-        const mapped = nodes.some(node => Object.values(node.data.parameters || {}).some(value =>
+        const mapped = nodes.some(node => node.data.mappings?.some(item => item.source.endsWith(".fields." + key)) || Object.values(node.data.parameters || {}).some(value =>
             Array.from(value.matchAll(/{{([^{}]+)}}/g)).some(match => match[1]?.trim().endsWith(".fields." + key))
         ));
         return !mapped || confirm("An action uses fields." + key + ". Continue and update the mapping manually?");

@@ -1,32 +1,52 @@
-import { useEffect, useState } from "react";
-import { api, base, type Credential } from "../api";
+import { OutputPicker, type Choice } from "./outputs";
+import { EditFields } from "./edit-fields";
+import { Connection } from "./connection";
+import { base } from "../api";
 import type { Step } from "./canvas";
 import { WebhookSettings } from "./webhook-settings";
 import { actions } from "@n8n/zod/actions";
 
-type Props = { node: Step; id?: number; dirty: boolean; update: (data: Step["data"]) => void };
+type Props = { node: Step; choices: Choice[]; id?: number; dirty: boolean; update: (data: Step["data"]) => void };
 
-export function Settings({ node, id, dirty, update }: Props) {
+export function Settings({ node, choices, id, dirty, update }: Props) {
     const { data, type } = node;
     const params = data.parameters || {};
     const action = type === "action" ? actions[data.actionType || ""] : undefined;
     const provider = type === "emailtrigger" ? "Gmail"
         : data.webhook && data.webhook.auth !== "public" ? "Webhook" : action?.provider;
-    const [credentials, setCredentials] = useState<Credential[]>([]);
-    const [error, setError] = useState("");
-
-    useEffect(() => {
-        api<Credential[]>("/cred/all").then(setCredentials).catch(error => setError(error.message));
-    }, []);
 
     function field(key: string, value: string) {
         update({ ...data, parameters: { ...params, [key]: value } });
+    }
+
+    function insert(key: string, path: string) {
+        const value = params[key] || "";
+        const reference = "{{" + path + "}}";
+        if (data.actionType === "HttpRequest" && ["body", "query"].includes(key)) {
+            try {
+                const json = JSON.parse(value || "{}");
+                if (json && typeof json === "object" && !Array.isArray(json)) {
+                    const name = path.split(".").at(-1)!;
+                    let output = name;
+                    for (let i = 2; Object.hasOwn(json, output); i++) output = name + i;
+                    field(key, JSON.stringify({ ...json, [output]: reference }, null, 2));
+                    return;
+                }
+            } catch {
+                // Keep unfinished JSON intact while editing.
+            }
+        }
+        field(key, value + reference);
     }
 
     function choose(actionType: string) {
         const label = actions[actionType]!.name;
         const parameters: Record<string, string> = actionType === "RespondNodeType"
             ? { status: "200", fields: "message", waitMs: "1500" } : {};
+        if (actionType === "HttpRequest") {
+            parameters.method = "GET";
+            parameters.timeoutMs = "10000";
+        }
         update({ actionType, label, parameters });
     }
 
@@ -57,32 +77,28 @@ export function Settings({ node, id, dirty, update }: Props) {
                 ? (base || window.location.origin) + "/api/v1/webhook/" + id + "/" + node.id
                 : "Save to generate a URL"} /></label>
         </>}
-        {provider && <label>Credential<select value={data.credentialId || ""}
-            onChange={e => update({ ...data, credentialId: e.target.value })}>
-            <option value="">Choose {provider} account</option>
-            {credentials.filter(item => item.application === provider).map(item =>
-                <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select></label>}
-        {provider && <a target="_blank" rel="noreferrer" href="/dashboard?tab=credentials">Manage credentials ↗</a>}
+        {provider && <Connection key={provider} provider={provider} id={data.credentialId}
+            url={provider === "HTTP" ? params.url : undefined} select={credentialId => update({ ...data, credentialId })} />}
+        {data.actionType === "EditFields" && <EditFields items={data.mappings || []} choices={choices}
+            update={mappings => update({ ...data, mappings })} />}
         {data.actionType === "RespondNodeType" && <p>Return selected fields from the preceding action.
             Choose message, label, content, status or ok, separated by commas. Wait up to 3000 ms or use 0 for a receipt.</p>}
+        {data.actionType === "HttpRequest" && <p>Use a fixed HTTPS URL. Enter query and body as JSON. Timeout is 100–30000 ms.</p>}
         {action?.fields.map(key => {
             const value = params[key] || "";
-            const choices = key === "status" ? ["200", "201"] : key === "method" ? ["POST", "GET", "PUT", "PATCH", "DELETE"] :
+            const choicesForField = key === "status" ? ["200", "201"] : key === "method" ? ["POST", "GET", "PUT", "PATCH", "DELETE"] :
                 key === "parseMode" ? ["", "HTML", "Markdown", "MarkdownV2"] : null;
-            return <label key={key}>{key}
-                {choices ? <select value={value || choices[0]} onChange={e => field(key, e.target.value)}>
-                    {choices.map(choice => <option key={choice} value={choice}>{choice || "None"}</option>)}
-                </select> : <textarea value={value} placeholder={key === "headers" ? "JSON object" : ""}
-                    onChange={e => field(key, e.target.value)} />}
-                {["prompt", "message", "body", "html"].includes(key) &&
-                    <button type="button" onClick={() => field(key, "{{previousNode.content}}")}>Use previous content</button>}
-            </label>;
+            return <div key={key}>
+                <label>{key}
+                    {choicesForField ? <select value={value || choicesForField[0]} onChange={e => field(key, e.target.value)}>
+                        {choicesForField.map(choice => <option key={choice} value={choice}>{choice || "None"}</option>)}
+                    </select> : <textarea value={value} placeholder={key === "headers" ? "JSON object" : ""}
+                        onChange={e => field(key, e.target.value)} />}
+                </label>
+                {["prompt", "message", "body", "query", "subject", "html", "text"].includes(key) &&
+                    <OutputPicker name={key} choices={choices} insert={path => insert(key, path)} />}
+            </div>;
         })}
-        {action && <p>Use <code>{"{{previousNode.body.item}}"}</code> for a webhook body field.</p>}
-        {action && <p>Use <code>{"{{previousNode.fields.email}}"}</code> for a form’s email field.</p>}
-        {action && <p>Insert an output with <code>{"{{previousNode.message}}"}</code> or use a node ID.</p>}
         <small>Node ID</small><code>{node.id}</code>
-        {error && <p role="alert">{error}</p>}
     </>;
 }

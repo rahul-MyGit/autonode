@@ -112,3 +112,6 @@ label.check { display: flex; align-items: center; gap: 8px; }
 .publishing { border-block: 1px solid var(--line); padding: 14px 0; gap: 10px; }
 .publishing input { font-weight: 400; margin-bottom: 8px; }
 .publishing button { padding: 7px 10px; }
+
+.inspector pre { flex-shrink: 0; }
+.inspector select { max-width: 100%; }

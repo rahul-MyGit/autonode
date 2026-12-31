@@ -1,10 +1,22 @@
 type Fields = Record<string, string>;
 
+export function redact<T>(output: T, ...secrets: string[]): T {
+    function clean(value: unknown): unknown {
+        if (typeof value === "string") {
+            return secrets.reduce((text, secret) => secret ? text.replaceAll(secret, "[redacted]") : text, value);
+        }
+        if (Array.isArray(value)) return value.map(clean);
+        if (!value || typeof value !== "object") return value;
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [clean(key), clean(item)]));
+    }
+    return clean(output) as T;
+}
+
 export async function request(url: string, options: RequestInit) {
     const response = await fetch(url, { ...options, signal: AbortSignal.timeout(30000), redirect: "error" })
         .catch(() => { throw new Error("Provider connection failed"); });
     if (!response.ok) throw new Error("Provider returned HTTP " + response.status);
-    return response.json();
+    return response.json().catch(() => { throw new Error("Provider returned invalid JSON"); });
 }
 
 export function sendMessage(provider: string, params: Fields, credentials: Fields) {
@@ -54,5 +66,5 @@ export async function complete(provider: string, params: Fields, apiKey: string)
         content = response.choices?.[0]?.message.content;
     }
     if (!content) throw new Error("Empty AI response");
-    return { content, provider, model };
+    return redact({ content, provider, model }, apiKey);
 }

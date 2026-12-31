@@ -1,10 +1,11 @@
 import { prisma, encrypt } from "@n8n/db";
+import { httpCredential } from "@n8n/zod";
 import { z } from "zod";
 
 export const providers = {
     Telegram: ["botToken"], WhatsApp: ["accountSid", "authToken", "fromNumber"],
     OpenAI: ["apiKey"], OpenRouter: ["apiKey"], Gemini: ["apiKey"],
-    Webhook: ["secret"], Resend: ["apiKey"], Gmail: []
+    HTTP: ["secret"], Webhook: ["secret"], Resend: ["apiKey"], Gmail: []
 };
 
 const select = { id: true, name: true, application: true, updatedAt: true };
@@ -29,7 +30,7 @@ export const credentialService = {
         if (application === "Webhook") z.string().min(16).max(256).parse(data.secret);
         if (application === "Gmail") z.string().min(1).parse(data.refreshToken);
 
-        const values = { name, application, data: encrypt(data) };
+        const values = { name, application, data: encrypt(application === "HTTP" ? httpCredential.parse(data) : data) };
         if (id) return prisma.credentails.update({ where: { id, userId, application }, data: values, select });
         return prisma.credentails.create({ data: { ...values, userId, createdAt: new Date() }, select });
     },

@@ -17,6 +17,7 @@
         "@n8n/auth": "*",
         "@n8n/config": "*",
         "@n8n/db": "*",
+        "@n8n/http": "workspace:*",
         "@n8n/monitoring": "workspace:*",
         "@n8n/queue": "*",
         "@n8n/redis": "workspace:*",
@@ -50,6 +51,7 @@
       "name": "engine",
       "dependencies": {
         "@n8n/db": "workspace:*",
+        "@n8n/http": "workspace:*",
         "@n8n/monitoring": "workspace:*",
         "@n8n/queue": "workspace:*",
         "@n8n/redis": "workspace:*",
@@ -146,6 +148,14 @@
         "globals": "^16.5.0",
         "typescript": "^5.9.2",
         "typescript-eslint": "^8.50.0",
+      },
+    },
+    "packages/http": {
+      "name": "@n8n/http",
+      "dependencies": {
+        "@n8n/zod": "workspace:*",
+        "ipaddr.js": "^2.3.0",
+        "undici": "^7.24.0",
       },
     },
     "packages/monitoring": {
@@ -336,6 +346,8 @@
     "@n8n/config": ["@n8n/config@workspace:packages/config"],
 
     "@n8n/db": ["@n8n/db@workspace:packages/db"],
+
+    "@n8n/http": ["@n8n/http@workspace:packages/http"],
 
     "@n8n/monitoring": ["@n8n/monitoring@workspace:packages/monitoring"],
 

@@ -41,3 +41,15 @@ test("a preview never calls the webhook client", async () => {
         send.mockRestore();
     }
 });
+
+test("Edit Fields selects, renames and transforms before the next action", async () => {
+    const executor = new ActionExecutor(1);
+    const mappings = [
+        { key: "total", source: "order.count", transform: "number" as const },
+        { key: "city", source: "order.city", transform: "uppercase" as const }
+    ];
+    const node = { id: "edit", type: "action", position: { x: 0, y: 0 }, data: { actionType: "EditFields", mappings } };
+    const result = await executor.executeAction(node, { order: { count: "0", city: "Delhi", other: true } });
+    expect(result).toEqual({ total: 0, city: "DELHI" });
+    await expect(executor.executeAction(node, {})).rejects.toThrow("Missing output");
+});

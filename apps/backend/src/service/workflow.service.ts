@@ -1,6 +1,6 @@
 import { Cron } from "croner";
 import { CustomError } from "@n8n/auth";
-import { prisma } from "@n8n/db";
+import { getUsage, prisma } from "@n8n/db";
 import { enqueueWorkflow, refreshSchedules } from "@n8n/queue";
 import { validateSubmission, workflowSchema } from "@n8n/zod";
 
@@ -24,6 +24,16 @@ function revokeLinks() {
 }
 
 export class WorkflowService {
+
+    async usage(id: number, userId: number, settings?: { limit: number | null; minutes: number }) {
+        if (settings) {
+            await prisma.workflow.update({
+                where: { id, userId, deletedAt: null },
+                data: { callLimit: settings.limit, callMinutes: settings.minutes }
+            });
+        }
+        return getUsage(id, userId);
+    }
 
     async getAllUserWorkflows(userId: number) {
         const workflows = await prisma.workflow.findMany({ where: { userId, deletedAt: null }, orderBy: { createdAt: "desc" } });

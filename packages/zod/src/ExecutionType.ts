@@ -14,6 +14,7 @@ export type NodeData = {
 
       name?: string;
       application?: string;
+      mappings?: import("./mapping.js").Mapping[];
       actionType?: string;
       credentialId?: string;
       parameters?: Record<string, string>;

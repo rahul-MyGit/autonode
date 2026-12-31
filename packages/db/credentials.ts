@@ -17,7 +17,7 @@ export function encrypt(data: Record<string, string>) {
 export async function loadCredential(userId: number, id: string, application: string) {
     if (!id) throw new Error("Select a credential");
     const row = await prisma.credentails.findFirst({ where: { id, userId, application } });
-    if (typeof row?.data !== "string") throw new Error("Credential unavailable");
+    if (typeof row?.data !== "string") throw new Error(application + " credential unavailable. Reconnect the account.");
     const data = Buffer.from(row.data, "base64");
     const decipher = createDecipheriv("aes-256-gcm", key(), data.subarray(0, 12));
     decipher.setAuthTag(data.subarray(12, 28));
