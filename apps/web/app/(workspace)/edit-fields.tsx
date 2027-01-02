@@ -10,6 +10,8 @@ type Props = {
 function Preview({ items, choices }: Omit<Props, "update">) {
     const parsed = mappings.safeParse(items);
     if (!parsed.success) return <p role="alert">{parsed.error.issues[0]?.message}</p>;
+    const missing = items.find(item => !choices.some(choice => choice.path === item.source));
+    if (missing) return <p role="alert">Choose a new input for {missing.key}.</p>;
     try {
         const result = editFields(items, path => choices.find(choice => choice.path === path)?.sample);
         return <pre>{JSON.stringify(result, null, 2)}</pre>;
@@ -26,7 +28,8 @@ export function EditFields({ items, choices, update }: Props) {
     return <>
         {items.map((item, index) => <div className="field-item stack" key={index}>
             <label>Input<select value={item.source} onChange={e => change(index, { source: e.target.value })}>
-                <option value="">Select output</option>
+                {!choices.some(choice => choice.path === item.source) &&
+                    <option disabled value={item.source}>Missing input · choose another field</option>}
                 {choices.map(choice => <option key={choice.path} value={choice.path}>{choice.label}</option>)}
             </select></label>
             <label>Output name<input value={item.key} onChange={e => change(index, { key: e.target.value })} /></label>

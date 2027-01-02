@@ -16,8 +16,8 @@ export const errorHandlerMiddleware: ErrorRequestHandler = (err, req, res, next)
         status = 400;
         message = "Invalid JSON";
     } else if (err instanceof CustomError && err.statusCode < 500) {
-        status = err.statusCode;
-        message = err.message;
+        res.status(err.statusCode).json({ success: false, message: err.message, data: err.data ?? undefined });
+        return;
     } else if (err instanceof ZodError) {
         status = 400;
         message = err.issues[0]?.message || "Invalid input";

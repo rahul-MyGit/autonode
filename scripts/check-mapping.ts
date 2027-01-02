@@ -24,6 +24,28 @@ try {
     await page.getByRole("combobox", { name: "Transform" }).selectOption("uppercase");
     await expect(page.locator("pre")).toContainText("ADA@EXAMPLE.COM");
 
+    const form = page.locator(".node").filter({ hasText: "Form" });
+    const edit = page.locator(".node").filter({ hasText: "Edit Fields" });
+    await form.click();
+    await button("Add action").click();
+    const first = await edit.boundingBox();
+    const second = await page.locator(".node").filter({ hasText: "Echo" }).boundingBox();
+    expect(second!.y).toBeGreaterThan(first!.y + first!.height);
+
+    await form.click();
+    page.once("dialog", dialog => dialog.accept());
+    await label("Output key").fill("address");
+    await label("Active").check();
+    await button("Save").click();
+    await button("Publish forms").click();
+    await expect(page.locator(".invalid .node")).toHaveText(/Edit Fields/);
+    await expect(page.locator(".publishing [role=alert]")).toContainText('Choose a new input for "contact"');
+    await page.getByRole("combobox", { name: "Input", exact: true }).selectOption({ label: "Form · fields.address" });
+    await expect(page.locator(".invalid")).toHaveCount(0);
+    await button("Save").click();
+    await button("Publish forms").click();
+    await expect(page.getByText("Live v1")).toBeVisible();
+
     await button("Add action").click();
     await action.selectOption("HttpRequest");
     await button("New credential").click();
@@ -44,7 +66,7 @@ try {
     await button("Save limit").click();
     await expect(page.getByText("Limit saved")).toBeVisible();
     await page.reload();
-    await expect(page.locator(".node")).toHaveCount(4);
+    await expect(page.locator(".node")).toHaveCount(5);
     await expect(page.locator("summary")).toContainText("0 / 5");
     await page.locator(".node").filter({ hasText: "Form" }).click();
     await button("Preview form").click();

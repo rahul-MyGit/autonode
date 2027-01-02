@@ -27,6 +27,16 @@ export function newStep(type: string, label: string, x: number, y: number): Step
     return { id: crypto.randomUUID(), type, data, position: { x, y } };
 }
 
+export function freePosition(nodes: Step[], x: number, y: number) {
+    const column = nodes.filter(node => Math.abs(node.position.x - x) < 210);
+    for (const node of column.sort((a, b) => a.position.y - b.position.y)) {
+        if (node.position.y >= y + 115) break;
+        const bottom = node.position.y + (node.measured?.height ?? 85) + 30;
+        if (bottom > y) y = bottom;
+    }
+    return { x, y };
+}
+
 function Card({ data, type }: NodeProps<Step>) {
     const action = type === "action";
     const Icon = action ? Boxes : type === "formtrigger" ? ListTodo : Bolt;

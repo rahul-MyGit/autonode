@@ -74,7 +74,7 @@ pre { max-height: 380px; overflow: auto; font: 13px/1.65 var(--font-geist-mono),
 .node small { font-size: 10px; }
 .node .react-flow__handle { background: var(--green); width: 11px; height: 11px; }
 .selected .node, .COMPLETED .node { outline: 2px solid var(--green); }
-.FAILED .node { outline: 2px solid #b32c2e; }
+.invalid .node, .FAILED .node { outline: 2px solid #b32c2e; }
 .RUNNING .node { outline: 2px solid #e3a617; }
 @media (max-width: 900px) {
     .editor { height: calc(100dvh - 60px); }
