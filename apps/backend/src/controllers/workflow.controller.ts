@@ -45,3 +45,17 @@ export const executeWorkflow = asyncHandler(async (req, res) => {
     const execution = await workflowService.executeWorkflow(id.parse(req.params.id), req.user!.id);
     res.status(202).json(new ApiResponse(202, "Workflow queued", execution));
 });
+
+export const getUsage = asyncHandler(async (req, res) => {
+    const usage = await workflowService.usage(id.parse(req.params.id), req.user!.id);
+    res.json(new ApiResponse(200, "Usage", usage));
+});
+
+export const updateLimit = asyncHandler(async (req, res) => {
+    const settings = z.strictObject({
+        limit: z.number().int().min(0).max(1000000).nullable(),
+        minutes: z.number().int().min(1).max(43200)
+    }).parse(req.body);
+    const usage = await workflowService.usage(id.parse(req.params.id), req.user!.id, settings);
+    res.json(new ApiResponse(200, "Limit saved", usage));
+});

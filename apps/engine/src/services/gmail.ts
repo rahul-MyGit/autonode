@@ -1,4 +1,4 @@
-import { request } from "./providers";
+import { redact, request } from "./providers";
 
 type Part = {
     mimeType: string;
@@ -38,5 +38,5 @@ export async function inbox(refreshToken: string, after?: number) {
         if (!after || !page.nextPageToken) break;
         query.set("pageToken", page.nextPageToken);
     } while (true);
-    return messages.reverse();
+    return redact(messages.reverse(), refreshToken, token.access_token);
 }

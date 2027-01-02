@@ -1,3 +1,4 @@
+import { mappings } from "./mapping.js";
 import { webhookSchema } from "./webhook.js";
 import { formFields } from "./form.js";
 import { z } from "zod";
@@ -12,6 +13,7 @@ export const NodeDataSchema = z.object({
     webhook: webhookSchema.optional(),
     fields: formFields.optional(),
     thankYou: z.string().trim().max(300).optional(),
+    mappings: mappings.optional(),
     actionType: z.string().optional(),
     application: z.string().optional(),
     credentialId: z.string().optional(),

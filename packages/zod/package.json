@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./mapping": "./src/mapping.ts",
     "./actions": "./src/actions.ts",
     "./webhook": "./src/webhook.ts",
     "./form": "./src/form.ts"

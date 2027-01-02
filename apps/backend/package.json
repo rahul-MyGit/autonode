@@ -38,6 +38,7 @@
     "ws": "^8.19.0",
     "cookie": "^1.0.2",
     "croner": "^9.1.0",
+    "@n8n/http": "workspace:*",
     "@n8n/monitoring": "workspace:*"
   }
 }

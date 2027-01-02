@@ -1,27 +1,38 @@
-import { responseSchema } from "@n8n/zod";
+import { authenticatedRequest } from "@n8n/http";
+import { editFields, prepareRequest, responseSchema } from "@n8n/zod";
 import { inbox } from "../services/gmail";
-import { loadCredential } from "@n8n/db";
+import { loadCredential, reserveCall } from "@n8n/db";
 import { callWebhook } from "../services/webhook";
-import { sendMessage } from "../services/providers";
+import { redact, sendMessage } from "../services/providers";
 import type { NodeData, WorkflowExecutionData } from "@n8n/zod";
 
 export type Output = Record<string, unknown>;
 
+function readOutput(path: string, context: Output) {
+    let result: unknown = context;
+    for (const key of path.trim().split(".")) {
+        if (!result || typeof result !== "object" || !Object.hasOwn(result, key)) {
+            throw new Error("Missing output: " + path);
+        }
+        result = (result as Output)[key];
+    }
+    return result;
+}
+
 export function resolveValue(value: string, context: Output) {
     return value.replace(/{{([^{}]+)}}/g, (_, path: string) => {
-        let result: unknown = context;
-        for (const key of path.trim().split(".")) {
-            if (!result || typeof result !== "object" || !Object.hasOwn(result, key)) {
-                throw new Error("Missing output: " + path);
-            }
-            result = (result as Output)[key];
-        }
+        const result = readOutput(path, context);
         return typeof result === "object" ? JSON.stringify(result) : String(result);
     });
 }
 
 export class ActionExecutor {
-    constructor(private userId: number, private mode: WorkflowExecutionData["mode"] = "live") {}
+    constructor(private userId: number, private mode: WorkflowExecutionData["mode"] = "live", private workflowId?: number) {}
+
+    private reserve() {
+        if (!this.workflowId) throw new Error("Workflow required for paid actions");
+        return reserveCall(this.workflowId, this.userId);
+    }
 
     private preview(actionType?: string): Output {
         switch (actionType) {
@@ -31,6 +42,8 @@ export class ActionExecutor {
                 return { sample: true, content: "Sample AI response" };
             case "GmailTrigger":
                 return { sample: true, from: "sender@example.com", subject: "Example", content: "Sample email" };
+            case "HttpRequest":
+                return { sample: true, status: 200, data: { ok: true }, content: "Sample HTTP response" };
             case "WebHookNodeType":
                 return { sample: true, status: 200, data: { ok: true }, content: "Sample webhook response" };
             case "TelegramNodeType":
@@ -46,6 +59,9 @@ export class ActionExecutor {
 
     async executeAction(node: NodeData, context: Output): Promise<Output> {
         const { actionType, parameters = {} } = node.data;
+        if (actionType === "EditFields") {
+            return editFields(node.data.mappings || [], path => readOutput(path, context));
+        }
         if (actionType === "RespondNodeType") {
             const { fields } = responseSchema.parse(parameters);
             const previous = context.previousNode as Output;
@@ -63,6 +79,15 @@ export class ActionExecutor {
                 echoedAt: new Date().toISOString()
             };
         }
+        if (actionType === "HttpRequest") {
+            const request = prepareRequest(parameters, value => resolveValue(value, context));
+            if (this.mode === "preview") return this.preview(actionType);
+            const credential = await loadCredential(this.userId, node.data.credentialId || "", "HTTP");
+            if (credential.origin !== request.url.origin) throw new Error("Credential origin mismatch");
+            await this.reserve();
+            const response = await authenticatedRequest(request, credential);
+            return redact(response, credential.secret!);
+        }
         const params: Record<string, string> = {};
         for (const [key, value] of Object.entries(parameters)) params[key] = resolveValue(value, context);
         if (this.mode === "preview") return this.preview(actionType);
@@ -78,7 +103,12 @@ export class ActionExecutor {
         const model = models[actionType || ""];
         if (model) {
             const { askAI } = await import("../workers/ai-worker");
-            return askAI({ userId: this.userId, credentialId: node.data.credentialId || "", provider: model, params });
+            if (!this.workflowId) throw new Error("Workflow required for AI calls");
+            if (!params.model || !params.prompt) throw new Error("Model and prompt required");
+            return askAI({
+                userId: this.userId, workflowId: this.workflowId,
+                credentialId: node.data.credentialId || "", provider: model, params
+            });
         }
 
         const provider = actionType?.replace(/NodeType$/, "");
@@ -86,6 +116,8 @@ export class ActionExecutor {
             throw new Error("Unknown action: " + actionType);
         }
         const credentials = await loadCredential(this.userId, node.data.credentialId || "", provider);
-        return await sendMessage(provider, params, credentials) as Output;
+        await this.reserve();
+        const result = await sendMessage(provider, params, credentials) as Output;
+        return redact(result, ...Object.values(credentials));
     }
 }

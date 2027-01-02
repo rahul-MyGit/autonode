@@ -8,7 +8,7 @@ export class Workflow {
     results: { nodeId: string; output?: Output; error?: string }[] = [];
 
     constructor(private job: WorkflowExecutionData) {
-        this.executor = new ActionExecutor(job.userId, job.mode);
+        this.executor = new ActionExecutor(job.userId, job.mode, job.workflow.id);
     }
 
     private formInput() {

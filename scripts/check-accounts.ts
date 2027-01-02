@@ -29,6 +29,16 @@ try {
         assert.equal((await request("/cred/all", cookie)).data.length, 1);
         assert.equal((await loadCredential(user.id, credential.id, "Telegram")).botToken, "test-secret");
         await assert.rejects(loadCredential(user.id + 1, credential.id, "Telegram"));
+        const data = { origin: "https://api.example.com", header: "X-Key", secret: "test-secret" };
+        const application = "HTTP";
+        for (const origin of ["http://example.com", "https://example.com/path"]) {
+            await request("/cred/create", cookie, { name, application, data: { ...data, origin } }, 400);
+        }
+        const saved = (await request("/cred/create", cookie, { name, application, data }, 201)).data;
+        await request("/cred/all", cookie);
+        await request("/cred/test/" + saved.id, "", {}, 401);
+        await request("/cred/test/missing", cookie, {}, 404);
+        assert.deepEqual(await loadCredential(user.id, saved.id, application), data);
         await request("/auth/logout", cookie, {});
     }
     console.log("Account and credential checks passed");

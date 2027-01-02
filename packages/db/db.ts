@@ -14,3 +14,4 @@ export const prisma = new PrismaClient({
 
 
 export { encrypt, loadCredential } from "./credentials";
+export { getUsage, reserveCall } from "./usage";

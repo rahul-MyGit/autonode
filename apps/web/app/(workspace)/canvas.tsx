@@ -5,6 +5,7 @@ import { Bolt, Boxes, ListTodo } from "lucide-react";
 
 export type Step = Node<{
     webhook?: Webhook;
+    mappings?: import("@n8n/zod/mapping").Mapping[];
     fields?: FormField[];
     thankYou?: string;
     label: string; actionType?: string; credentialId?: string;

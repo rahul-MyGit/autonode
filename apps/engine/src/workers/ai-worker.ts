@@ -1,10 +1,11 @@
 import { QueueEvents, Worker } from "bullmq";
 import { connection, createQueue } from "@n8n/queue";
-import { loadCredential } from "@n8n/db";
+import { loadCredential, reserveCall } from "@n8n/db";
 import { complete } from "../services/providers";
 
 type Task = {
     userId: number;
+    workflowId: number;
     credentialId: string;
     provider: string;
     params: Record<string, string>;
@@ -15,6 +16,7 @@ const events = new QueueEvents(queue.name, { connection });
 const worker = new Worker<Task>(queue.name, async ({ data }) => {
     const { userId, credentialId, provider, params } = data;
     const credentials = await loadCredential(userId, credentialId, provider);
+    await reserveCall(data.workflowId, userId);
     return complete(provider, params, credentials.apiKey!);
 }, { connection, concurrency: 4 });
 

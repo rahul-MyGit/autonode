@@ -5,9 +5,11 @@ import { useEffect, useState } from "react";
 import { ReactFlow, type ReactFlowInstance, type XYPosition, Background, Controls, MiniMap, addEdge, useNodesState, useEdgesState, type Edge } from "@xyflow/react";
 import type { FormValues } from "@n8n/zod/form";
 import { Play, Plus, Save } from "lucide-react";
+import { CallLimit } from "./call-limit";
 import { Publishing } from "./publishing";
 import { FormPreview } from "./form-preview";
 import { FormFields } from "./form-fields";
+import { upstream } from "./outputs";
 import { Settings } from "./settings";
 import { Triggers, formDragType } from "./triggers";
 import Link from "next/link";
@@ -157,12 +159,14 @@ export function Editor({ workflowId }: { workflowId?: number }) {
             <section className="inspector stack">
                 <Triggers add={add} />
                 <button onClick={() => add("action", "Echo")}><Plus size={16} />Add action</button>
+                {id && <CallLimit key={id} id={id} revision={events.find(event => !event.nodeId && event.status !== "RUNNING")?.executionId} />}
                 <Publishing key={savedDraft} id={id} active={active} nodes={nodes}
                     dirty={dirty} />
                 {current && <>
                     {current.type === "formtrigger" && <FormPreview key={"preview-" + current.id}
                         node={current} nodes={nodes} saved={!!id} events={events} runTest={runTest} />}
-                    <Settings key={current.data.webhook ? current.id + savedDraft : current.id} node={current} id={id} dirty={dirty} update={update} />
+                    <Settings key={current.data.webhook ? current.id + savedDraft : current.id} node={current}
+                        choices={upstream(current.id, nodes, edges)} id={id} dirty={dirty} update={update} />
                     {current.type === "formtrigger" && <FormFields key={"fields-" + current.id} nodes={nodes}
                         fields={current.data.fields || []} onChange={fields => update({ ...current.data, fields })} />}
                     <button className="danger" onClick={remove}>Remove node</button>

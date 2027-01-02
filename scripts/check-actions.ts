@@ -4,6 +4,9 @@ import { Workflow } from "../apps/engine/src/workers/workflow";
 import type { NodeData } from "@n8n/zod";
 
 const user = await prisma.user.create({ data: { email: crypto.randomUUID() + "@example.test" } });
+const saved = await prisma.workflow.create({ data: {
+    userId: user.id, active: true, name: "Integration", tags: [], nodes: [], edges: []
+} });
 const position = { x: 0, y: 0 };
 const calls: string[] = [];
 const original = globalThis.fetch;
@@ -24,7 +27,7 @@ async function run(type: "webhook" | "schedule" | "manual", actions: NodeData[])
     const workflow = new Workflow({
         executionJobId: crypto.randomUUID(), userId: user.id, triggerBy: type,
         triggerData: { webhookPayload: { body: "inbound" } },
-        workflow: { id: 1, name: "Integration", nodes, edges, active: true }
+        workflow: { id: saved.id, name: "Integration", nodes, edges, active: true }
     });
     if (actions[0]?.id === "broken") {
         await assert.rejects(workflow.executeInOrder(), /Missing output/);
@@ -84,6 +87,7 @@ try {
     process.exitCode = 1;
 } finally {
     globalThis.fetch = original;
+    await prisma.workflow.delete({ where: { id: saved.id } });
     await prisma.user.delete({ where: { id: user.id } });
     await prisma.$disconnect();
     process.exit(process.exitCode || 0);

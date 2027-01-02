@@ -1,3 +1,4 @@
+import { checkCredential } from "../controllers/credential.controller";
 import { Router } from "express";
 import { ApiResponse, asyncHandler } from "@n8n/auth";
 import { credentialService, providers } from "../service/credential.service";
@@ -5,6 +6,7 @@ import { isProtected } from "../middleware/auth.middleware";
 
 const router = Router();
 router.use(isProtected);
+router.post("/test/:id", checkCredential);
 router.get("/get-all", (req, res) => res.json(new ApiResponse(200, "Providers", providers)));
 
 router.get("/all", asyncHandler(async (req, res) => {

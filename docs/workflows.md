@@ -74,6 +74,16 @@ For a synchronous reply, add **Respond to webhook** after an action. Choose 200 
 
 Existing V1 GET and POST links keep their original behavior. Their `webhookPayload` and `queryParams` template names also work on new webhooks.
 
+## Map fields and connect accounts
+
+Select an action and use **Insert output** to add a value from an earlier step. References use node IDs, so labels can change. **Edit Fields** lets you keep selected inputs, rename them and transform text or numbers. Its JSON preview uses sample data.
+
+For example, send a form’s Issue field to an AI prompt, then insert the AI step’s `content` into a Telegram message. Keep the destination chat ID fixed. Select an existing credential or choose **New credential** in the node settings. Use **Test connection** for an explicit provider check.
+
+For **HTTP Request**, enter the credential’s exact HTTPS origin, such as `https://api.example.com`. Use `Authorization` for bearer tokens or a header such as `X-API-Key` for a raw key. The URL stays fixed. Query and body accept JSON with quoted templates. Redirects are rejected. The connection check sends a GET to the configured URL, so choose a safe read endpoint.
+
+Open **Call limit** on a saved workflow to cap live AI, messaging and authenticated HTTP attempts per time window. Blank means unlimited. Zero blocks calls. The cap applies immediately across runs. A provider failure still consumes the reserved attempt. Previews and manual connection checks are excluded.
+
 ## Other triggers and integrations
 
 **Run** starts the manual trigger. Save and activate a workflow to enable its schedule, webhook or Gmail trigger.
