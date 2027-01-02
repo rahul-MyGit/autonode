@@ -76,9 +76,9 @@ export const publishService = {
                 include: { links: { where: { revokedAt: null, expiresAt: null } }, versions: { select: { number: true }, orderBy: { number: "desc" }, take: 1 } }
             });
             const { snapshot, triggers, credentials } = publishedSnapshot(draft);
-            for (const credential of credentials) {
+            for (const { nodeId, ...credential } of credentials) {
                 const match = await tx.credentails.findFirst({ where: { ...credential, userId }, select: { id: true } });
-                if (!match) throw new CustomError(400, "Credential unavailable");
+                if (!match) throw new CustomError(400, "Choose an available " + credential.application + " credential", { nodeId });
             }
 
             const number = (draft.versions[0]?.number ?? 0) + 1;

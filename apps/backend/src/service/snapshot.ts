@@ -1,6 +1,11 @@
 import { CustomError } from "@n8n/auth";
 import { prepareRequest, actions, responseSchema, executionOrder, workflowSchema, type NodeData } from "@n8n/zod";
 
+function nodeError(node: NodeData, message: string) {
+    const label = node.data.label?.trim() || node.type;
+    return new CustomError(400, label + " — " + message, { nodeId: node.id });
+}
+
 function validMapping(path: string, ancestors: NodeData[]) {
     const [id, property, ...rest] = path.split(".");
     const source = id === "previousNode" ? ancestors[0] : ancestors.find(item => item.id === id);
@@ -32,46 +37,49 @@ function validMapping(path: string, ancestors: NodeData[]) {
 function validateAction(node: NodeData, ancestors: NodeData[]) {
     const { actionType = "", parameters = {} } = node.data;
     const action = actions[actionType];
-    if (!Object.hasOwn(actions, actionType) || !action) throw new CustomError(400, "Choose an action");
+    if (!Object.hasOwn(actions, actionType) || !action) throw nodeError(node, "Choose an action");
 
     if (actionType === "EditFields") {
-        if (!node.data.mappings?.length) throw new CustomError(400, "Select a field");
+        if (!node.data.mappings?.length) throw nodeError(node, "Select a field");
         for (const item of node.data.mappings) {
-            if (!validMapping(item.source, ancestors)) throw new CustomError(400, "Missing input for " + item.key);
+            if (!validMapping(item.source, ancestors)) {
+                const field = item.source.split(".").slice(1).join(".");
+                throw nodeError(node, `Choose a new input for "${item.key}". "${field}" is no longer available.`);
+            }
         }
     }
     const optional = ["query", "parseMode", "replyTo", "method", "body", "headers", "html", "text"];
     for (const key of action.fields) {
-        if (!optional.includes(key) && !parameters[key]?.trim()) throw new CustomError(400, "Enter " + key);
+        if (!optional.includes(key) && !parameters[key]?.trim()) throw nodeError(node, "Enter " + key);
     }
     if (action.provider === "Resend" && !parameters.html && !parameters.text) {
-        throw new CustomError(400, "Enter an email body");
+        throw nodeError(node, "Enter an email body");
     }
     if (actionType === "HttpRequest") {
         try {
             prepareRequest(parameters, value => value);
         } catch {
-            throw new CustomError(400, "Check the HTTPS URL, method, timeout and JSON fields");
+            throw nodeError(node, "Check the HTTPS URL, method, timeout and JSON fields");
         }
     }
     if (actionType === "WebHookNodeType") {
         const url = URL.parse(parameters.url || "");
         if (!url || !["https:", "http:"].includes(url.protocol) || url.username || url.password || parameters.headers?.trim()) {
-            throw new CustomError(400, "Use a fixed HTTP URL without credentials or custom headers");
+            throw nodeError(node, "Use a fixed HTTP URL without credentials or custom headers");
         }
     }
 
     for (const [key, value] of Object.entries(parameters)) {
-        if (!action.fields.includes(key)) throw new CustomError(400, "Unknown action parameter");
+        if (!action.fields.includes(key)) throw nodeError(node, "Unknown action parameter");
         if (!["message", "prompt", "subject", "text", "html", "body", "query"].includes(key) && value.includes("{{")) {
-            throw new CustomError(400, "Keep " + key + " fixed");
+            throw nodeError(node, "Keep " + key + " fixed");
         }
         if (value.replace(/{{[^{}]+}}/g, "").includes("{{")) {
-            throw new CustomError(400, "Incomplete mapping");
+            throw nodeError(node, "Incomplete mapping");
         }
         for (const match of value.matchAll(/{{([^{}]+)}}/g)) {
             if (!validMapping(match[1]!.trim(), ancestors)) {
-                throw new CustomError(400, "Invalid mapping " + match[0]);
+                throw nodeError(node, "Replace " + match[0] + " in " + key + " with an available output");
             }
         }
     }
@@ -89,29 +97,34 @@ export function publishedSnapshot(input: unknown, preview = false) {
 
     const triggers = nodes.filter(node => node.type === "formtrigger" || (node.type === "webhooktrigger" && node.data.webhook));
     if (!triggers.length) throw new CustomError(400, "Add a form or webhook");
-    const credentials: { id: string; application: string }[] = [];
-    const parents = new Map(edges.map(edge => [edge.target, nodes.find(node => node.id === edge.source)!]));
-    if (parents.size !== edges.length) throw new CustomError(400, "Connect one input per action");
+    const credentials: { nodeId: string; id: string; application: string }[] = [];
+    const byId = new Map(nodes.map(node => [node.id, node]));
+    const parents = new Map<string, NodeData>();
+    for (const { source, target } of edges) {
+        if (parents.has(target)) throw nodeError(byId.get(target)!, "Keep only one incoming connection");
+        parents.set(target, byId.get(source)!);
+    }
 
     const responders = new Set<string>();
-    const steps = nodes.map(({ id, type, position, data }) => {
+    const steps = nodes.map(node => {
+        const { id, type, position, data } = node;
         const { label, credentialId, actionType, fields, thankYou, parameters, cronExpression } = data;
-        if (!id || id === "previousNode" || !label.trim()) throw new CustomError(400, "Name each step");
+        if (!id || id === "previousNode" || !label.trim()) throw nodeError(node, "Name each step");
         const ancestors: NodeData[] = [];
         for (let parent = parents.get(id); parent; parent = parents.get(parent.id)) ancestors.push(parent);
-        if ((type === "action") !== !!ancestors.length) throw new CustomError(400, "Connect actions after triggers");
-        if (triggers.some(trigger => trigger.id === id) && !edges.some(edge => edge.source === id)) throw new CustomError(400, "Connect the trigger to an action");
+        if ((type === "action") !== !!ancestors.length) throw nodeError(node, "Connect actions after triggers");
+        if (triggers.some(trigger => trigger.id === id) && !edges.some(edge => edge.source === id)) throw nodeError(node, "Connect the trigger to an action");
         if (type === "webhooktrigger" && data.webhook) {
             const webhook = data.webhook;
             if (webhook.auth !== "public") {
-                if (!credentialId) throw new CustomError(400, "Choose a webhook secret");
-                credentials.push({ id: credentialId, application: "Webhook" });
+                if (!credentialId) throw nodeError(node, "Choose a webhook secret");
+                credentials.push({ nodeId: id, id: credentialId, application: "Webhook" });
             }
             return { id, type, position, data: { label, webhook, credentialId } };
         }
         if (type === "formtrigger") return { id, type, position, data: { label, fields, thankYou } };
         if (!["manualtrigger", "emailtrigger", "scheduletrigger", "webhooktrigger", "action"].includes(type)) {
-            throw new CustomError(400, "Unknown step");
+            throw nodeError(node, "Unknown step");
         }
 
         let triggerId: string | undefined;
@@ -119,18 +132,19 @@ export function publishedSnapshot(input: unknown, preview = false) {
             const root = ancestors.at(-1);
             if (type !== "action" || root?.type !== "webhooktrigger" || !root.data.webhook ||
                 responders.has(root.id) || edges.some(edge => edge.source === id)) {
-                throw new CustomError(400, "Use one final response per webhook");
+                throw nodeError(node, "Use one final response per webhook");
             }
-            responseSchema.parse(parameters);
+            const response = responseSchema.safeParse(parameters);
+            if (!response.success) throw nodeError(node, response.error.issues[0]!.message);
             triggerId = root.id;
             responders.add(root.id);
         }
 
-        const application = type === "action" ? validateAction({ id, type, position, data }, ancestors)
+        const application = type === "action" ? validateAction(node, ancestors)
             : type === "emailtrigger" ? "Gmail" : undefined;
         if (application) {
-            if (!credentialId) throw new CustomError(400, "Choose a " + application + " credential");
-            credentials.push({ id: credentialId, application });
+            if (!credentialId) throw nodeError(node, "Choose a " + application + " credential");
+            credentials.push({ nodeId: id, id: credentialId, application });
         }
         return { id, type, position, data: {
             label, cronExpression, actionType, triggerId, mappings: data.mappings, credentialId: application ? credentialId : undefined,

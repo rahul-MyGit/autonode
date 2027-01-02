@@ -15,7 +15,7 @@ import { Triggers, formDragType } from "./triggers";
 import Link from "next/link";
 import { api, type Summary } from "../api";
 import { useEvents, type RunEvent } from "../events";
-import { newStep, nodeTypes, type Step } from "./canvas";
+import { freePosition, newStep, nodeTypes, type Step } from "./canvas";
 
 type Workflow = Summary & { nodes: Step[]; edges: Edge[] };
 
@@ -33,6 +33,7 @@ export function Editor({ workflowId }: { workflowId?: number }) {
     const [active, setActive] = useState(false);
     const [nodes, setNodes, onNodesChange] = useNodesState<Step>([]);
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+    const [invalid, setInvalid] = useState("");
     const [selected, select] = useState("");
     const [savedDraft, setSavedDraft] = useState("");
     const [busy, setBusy] = useState(true);
@@ -69,10 +70,17 @@ export function Editor({ workflowId }: { workflowId?: number }) {
         const parent = type === "action" ? current || nodes.at(-1) : undefined;
         const x = position?.x ?? (parent ? parent.position.x + 250 : 80);
         const y = position?.y ?? parent?.position.y ?? 180 + nodes.length * 115;
-        const node = newStep(type, label, x, y);
+        const spot = freePosition(nodes, x, y);
+        const node = newStep(type, label, spot.x, spot.y);
         setNodes(items => [...items, node]);
         if (parent) setEdges(items => addEdge({ id: crypto.randomUUID(), source: parent.id, target: node.id, animated: true }, items));
         select(node.id);
+    }
+
+    function showError(nodeId: string) {
+        setInvalid(nodeId);
+        select(nodeId);
+        void flow?.fitView({ nodes: [{ id: nodeId }], maxZoom: 1.2, duration: 250 });
     }
 
     function update(data: Step["data"]) {
@@ -116,6 +124,7 @@ export function Editor({ workflowId }: { workflowId?: number }) {
             if (run && !nodes.some(node => node.type === "manualtrigger")) throw new Error("Add a manual trigger to run now");
             const saved = id ? await api<Summary>("/workflow/" + id, "PUT", body) : await createDraft(body);
             setSavedDraft(JSON.stringify(body));
+            setInvalid("");
             setNotice("Saved");
             if (run) {
                 setEvents([]);
@@ -130,6 +139,7 @@ export function Editor({ workflowId }: { workflowId?: number }) {
     }
 
     const dirty = savedDraft !== JSON.stringify(draft(name, active, nodes, edges));
+    const highlighted = dirty ? undefined : invalid;
     return <div className="editor">
         <div className="toolbar row">
             <input aria-label="Workflow name" value={name} onChange={e => setName(e.target.value)} />
@@ -148,7 +158,9 @@ export function Editor({ workflowId }: { workflowId?: number }) {
                         add("formtrigger", "Form", position);
                     }}
                     nodes={nodes.map(node => ({
-                        ...node, className: events.find(event => event.nodeId === node.id)?.status
+                        ...node,
+                        className: node.id === highlighted ? "invalid" : events.find(event => event.nodeId === node.id)?.status,
+                        zIndex: node.id === highlighted ? 1001 : undefined
                     }))} edges={edges} nodeTypes={nodeTypes} fitView maxZoom={1.5} minZoom={0.15}
                     onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
                     onNodeClick={(_, node) => select(node.id)} onPaneClick={() => select("")}
@@ -160,7 +172,7 @@ export function Editor({ workflowId }: { workflowId?: number }) {
                 <Triggers add={add} />
                 <button onClick={() => add("action", "Echo")}><Plus size={16} />Add action</button>
                 {id && <CallLimit key={id} id={id} revision={events.find(event => !event.nodeId && event.status !== "RUNNING")?.executionId} />}
-                <Publishing key={savedDraft} id={id} active={active} nodes={nodes}
+                <Publishing onInvalid={showError} key={savedDraft} id={id} active={active} nodes={nodes}
                     dirty={dirty} />
                 {current && <>
                     {current.type === "formtrigger" && <FormPreview key={"preview-" + current.id}
